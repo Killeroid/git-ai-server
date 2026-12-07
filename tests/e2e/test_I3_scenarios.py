@@ -160,11 +160,18 @@ def test_I3_install_creates_repos(
     for row in rows:
         mirror = MIRROR_ROOT / f"{row['id']}.git"
         assert row["mirror_path"] == str(mirror)
-        done = pg_query(
-            "SELECT count(*) AS n FROM jobs WHERE kind = 'repo_sync' AND status = 'done' AND payload->>'repo_id' = %s",
-            (row["id"],),
-        )[0]["n"]
-        assert done >= 1, row["full_name"]
+        # the job is marked done a moment after its fetch has updated the mirror: wait, do not read once
+        wait_for(
+            lambda repo=row["id"]: (
+                pg_query(
+                    "SELECT count(*) AS n FROM jobs WHERE kind = 'repo_sync' AND status = 'done' AND payload->>'repo_id' = %s",
+                    (repo,),
+                )[0]["n"]
+                >= 1
+            ),
+            timeout=60,
+            message=f"a finished repo_sync for {row['full_name']}",
+        )
         # GH-012: the finished first sync queued the first landed scan and the backfill (awaited, not read at once)
         wait_for(
             lambda row=row: (
