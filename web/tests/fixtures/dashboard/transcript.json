@@ -1,0 +1,43 @@
+{
+  "session_key": "K1",
+  "agent": "claude",
+  "repo_url": "github.com/acme/alpha",
+  "owner_person_id": "0190d3f2-0000-7000-8000-000000000001",
+  "events": [
+    {
+      "event_ts": "2026-12-01T08:00:00.000Z",
+      "external_event_id": "e1",
+      "kind": "user",
+      "raw_json": { "type": "user", "message": { "role": "user", "content": "Add an importer" } }
+    },
+    {
+      "event_ts": "2026-12-01T08:00:05.000Z",
+      "external_event_id": "e2",
+      "kind": "assistant",
+      "raw_json": {
+        "type": "assistant",
+        "message": {
+          "content": [
+            { "type": "text", "text": "I will add it." },
+            { "type": "tool_use", "name": "Edit", "input": { "file_path": "src/a.ts" } }
+          ]
+        }
+      }
+    },
+    {
+      "event_ts": "2026-12-01T08:00:09.000Z",
+      "external_event_id": "e3",
+      "kind": "user",
+      "raw_json": {
+        "type": "user",
+        "message": { "content": [{ "type": "tool_result", "content": "edited" }] }
+      }
+    },
+    {
+      "event_ts": "2026-12-01T08:00:12.000Z",
+      "external_event_id": "e4",
+      "kind": "excluded",
+      "raw_json": null
+    }
+  ]
+}

@@ -1,0 +1,265 @@
+# Task runner for the repo (owned by T01). Targets are called by AGENTS.md, CI and every task file:
+# do not rename them. Other tasks may add a single target here (09 section 10 A4).
+# SEED: written from T01's target table (docs/tasks/T01-repo-scaffold.md step 10) and the Rust-era Taskfile.
+# It refers to root package.json scripts (format, format:check, lint, typecheck, test:unit, test:integration) and
+# to packages that T01 creates, so most targets only work once T01 is done. T01 verifies and adjusts it.
+version: "3"
+
+vars:
+  # One compose prefix for every stack target. STACK_ID unset: `docker compose -f deploy/compose/compose.yaml` (project gitai,
+  # default ports). STACK_ID=t23: `-p gitai-t23` plus shifted host ports (deploy/compose/scripts/stack.sh, `task stack:id`).
+  COMPOSE:
+    sh: sh deploy/compose/scripts/stack.sh compose
+  NATIVE: --manifest-path server/packages/native/Cargo.toml
+  # Services whose files belong to later tasks start only once those files exist.
+  OPTIONAL_PROFILES:
+    sh: |
+      p=""
+      [ -f web/package.json ] && p="$p --profile web"
+      [ -f deploy/otel-collector/config.yaml ] && p="$p --profile otel"
+      [ -d deploy/cube/model ] && p="$p --profile cube"
+      echo "$p"
+  # Shared by test:integration and db:types (single definition): load the test env and point every compose
+  # host name at localhost, because the host names only resolve inside the compose network (09 section 10 G18).
+  LOCAL_ENV: |
+    set -eu
+    set -a; . deploy/compose/.env.test; set +a
+    local_host() { printf '%s' "$1" | sed -E 's#(://([^/@]*@)?)[A-Za-z0-9._-]+([:/])#\1localhost\3#g'; }
+    export DATABASE_URL="$(local_host "$DATABASE_URL")"
+    export MIGRATE_DATABASE_URL="$(local_host "$MIGRATE_DATABASE_URL")"
+    export CLICKHOUSE_URL="$(local_host "$CLICKHOUSE_URL")"
+    export BLOB_CONNECTION_STRING="$(local_host "$BLOB_CONNECTION_STRING")"
+    # STACK_ID set: the stack's host ports are shifted (stack.sh); unset, they are the defaults and nothing changes.
+    eval "$(sh deploy/compose/scripts/stack.sh exports)"
+    port_shift() { printf '%s' "$1" | sed -e "s#localhost:5432#localhost:$GITAI_PORT_PG#g" -e "s#localhost:8123#localhost:$GITAI_PORT_CH#g" -e "s#localhost:10000#localhost:$GITAI_PORT_BLOB#g"; }
+    export DATABASE_URL="$(port_shift "$DATABASE_URL")"
+    export MIGRATE_DATABASE_URL="$(port_shift "$MIGRATE_DATABASE_URL")"
+    export CLICKHOUSE_URL="$(port_shift "$CLICKHOUSE_URL")"
+    export BLOB_CONNECTION_STRING="$(port_shift "$BLOB_CONNECTION_STRING")"
+    # CLICKHOUSE_PG_USER, CLICKHOUSE_PG_PASSWORD, CLICKHOUSE_USER and CLICKHOUSE_PASSWORD are not URLs.
+
+tasks:
+  # ---- format and lint (09 section 9 item 1) -------------------------------------------------
+
+  fmt:
+    desc: Check formatting (TypeScript, native Rust, web, Python e2e)
+    cmds:
+      - pnpm run format:check
+      - cargo fmt {{.NATIVE}} --check
+      - cargo fmt --manifest-path tools/otel-helper/Cargo.toml --check
+      - if [ -f web/package.json ]; then pnpm -C web run --if-present format:check; fi
+      - if [ -d tests ]; then uv run --group e2e ruff format --check tests; fi
+
+  fmt:fix:
+    desc: Write formatting changes
+    cmds:
+      - pnpm run format
+      - cargo fmt {{.NATIVE}}
+      - cargo fmt --manifest-path tools/otel-helper/Cargo.toml
+      - if [ -f web/package.json ]; then pnpm -C web run --if-present format; fi
+      - if [ -d tests ]; then uv run --group e2e ruff format tests; fi
+
+  lint:
+    desc: Typecheck, ESLint, clippy (native), web lint and typecheck, ruff
+    cmds:
+      # typecheck first: typed ESLint reads the built .d.ts files of the other packages
+      - pnpm run typecheck
+      - pnpm run lint
+      - cargo clippy {{.NATIVE}} --all-targets -- -D warnings
+      - cargo clippy --manifest-path tools/otel-helper/Cargo.toml --all-targets -- -D warnings
+      - if [ -f web/package.json ]; then pnpm -C web lint && pnpm -C web typecheck; fi
+      - if [ -d tests ]; then uv run --group e2e ruff check tests; fi
+      - task: cube:check
+
+  cube:check:
+    desc: "Cube model checks: every measure has a metric id from 07, no Postgres, person-level members agree (T35)"
+    cmds:
+      - uv run deploy/cube/test/check_metric_ids.py
+
+  # ---- native addon and generated code -------------------------------------------------------
+
+  native:build:
+    desc: Build the napi-rs addon (debug); NATIVE_RELEASE=1 builds the release addon
+    cmds:
+      - |
+        if [ "${NATIVE_RELEASE:-0}" = "1" ]; then
+          pnpm --filter @gitai/native build:release
+        else
+          pnpm --filter @gitai/native build
+        fi
+
+  native:test:
+    desc: Rust tests of the native glue without a Node host (T06)
+    cmds:
+      - cargo test {{.NATIVE}} --no-default-features
+
+  db:types:
+    desc: Regenerate core/src/db/schema.generated.ts from the migrated test database (commit the result)
+    cmds:
+      - task: stack:stores
+        vars: { ENV_FILE: deploy/compose/.env.test }
+      - |
+        {{.LOCAL_ENV}}
+        pnpm --filter @gitai/core exec tsx scripts/db-types.ts
+
+  # ---- tests (09 section 9 item 2) -----------------------------------------------------------
+
+  test:
+    desc: Unit tests, then integration tests (takes no arguments)
+    cmds:
+      - task: test:unit
+      - task: test:integration
+
+  test:unit:
+    desc: Unit tests (no stores needed)
+    cmds:
+      - task: native:build
+      - pnpm run test:unit
+      - cargo test {{.NATIVE}}
+      - cargo test --manifest-path tools/otel-helper/Cargo.toml
+      - if [ -f web/package.json ]; then pnpm -C web test; fi
+
+  test:integration:
+    desc: "Start the stores, migrate, run the vitest integration projects; args after -- filter files"
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - task: stack:stores
+        vars: { ENV_FILE: deploy/compose/.env.test }
+      - |
+        {{.LOCAL_ENV}}
+        task migrate
+        pnpm run test:integration {{.CLI_ARGS}}
+
+  test:e2e:
+    desc: "Full test stack plus the e2e suite; arguments after -- go to pytest (task test:e2e -- -k t14)"
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - task: stack:test
+      - '{{.COMPOSE}} --env-file deploy/compose/.env.test --profile test run --rm e2e-runner uv run --group e2e pytest tests/e2e -m "not drill" {{.CLI_ARGS}}'
+
+  test:e2e:drill:
+    desc: "Restore drill e2e tests (T43): the test stack plus the scratch ClickHouse and api (profile drill); args after -- go to pytest"
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh guard PG CH BLOB MAILPIT CUBE HTTPS
+      - "{{.COMPOSE}} --env-file deploy/compose/.env.test --profile stores --profile app --profile test --profile drill {{.OPTIONAL_PROFILES}} up -d --build --wait"
+      - '{{.COMPOSE}} --env-file deploy/compose/.env.test --profile test --profile drill run --rm e2e-runner uv run --group e2e pytest tests/e2e {{.CLI_ARGS | default "-m drill"}}'
+
+  test:e2e:waf:
+    desc: "Upload and OTLP e2e tests through the OWASP CRS WAF profile (T02, OPS-022); args after -- go to pytest"
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh guard PG CH BLOB MAILPIT CUBE HTTPS WAF
+      - "{{.COMPOSE}} --env-file deploy/compose/.env.test --profile stores --profile app --profile test --profile waf {{.OPTIONAL_PROFILES}} up -d --build --wait"
+      - '{{.COMPOSE}} --env-file deploy/compose/.env.test --profile test run --rm -e E2E_BASE_URL=https://waf:8443 e2e-runner uv run --group e2e pytest tests/e2e {{.CLI_ARGS | default "-k ''t14 or t16 or t19''"}}'
+
+  otel-helper:linux:
+    desc: Build the Linux gitai-otel-helper for the e2e runner (T19) into tools/otel-helper/target-linux/
+    cmds:
+      - 'docker run --rm -v "$PWD/tools/otel-helper:/src" -w /src -e CARGO_TARGET_DIR=/src/target-linux rust:1.90-bookworm cargo build --release --locked'
+
+  # ---- local stack (compose file, env files and profiles are T02's) --------------------------
+
+  stack:stores:
+    desc: Postgres, ClickHouse and Azurite only
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh guard PG CH BLOB MAILPIT CUBE
+      # ENV_FILE defaults to the dev env; test:integration and db:types pass deploy/compose/.env.test.
+      - '{{.COMPOSE}} --env-file {{.ENV_FILE | default "deploy/compose/.env"}} --profile stores up -d --wait'
+      # `up --wait` returns before the one-shot blob-init has created the containers (a cold CI start then fails with
+      # "blob container downloads does not exist"): wait for it to exit 0.
+      - 'cid="$({{.COMPOSE}} --env-file {{.ENV_FILE | default "deploy/compose/.env"}} --profile stores ps -aq blob-init)"; test -z "$cid" || test "$(docker wait "$cid")" = 0'
+
+  stack:up:
+    desc: Dev stack behind https://gitai.localtest.me
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh guard PG CH BLOB MAILPIT CUBE HTTPS
+      - sh deploy/compose/scripts/stack.sh id
+      - "{{.COMPOSE}} --env-file deploy/compose/.env --profile stores --profile app {{.OPTIONAL_PROFILES}} up -d --build --wait"
+
+  stack:test:
+    desc: Test stack - fake secrets, mock GitHub and Entra, Mailpit, egress blocked
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh guard PG CH BLOB MAILPIT CUBE HTTPS
+      - sh deploy/compose/scripts/stack.sh id
+      - "{{.COMPOSE}} --env-file deploy/compose/.env.test --profile stores --profile app --profile test {{.OPTIONAL_PROFILES}} up -d --build --wait"
+
+  stack:down:
+    desc: Stop every profile and remove the volumes of THIS stack (STACK_ID; refuses in a worktree without it)
+    preconditions:
+      - sh: test -f deploy/compose/compose.yaml
+        msg: "deploy/compose/compose.yaml not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - sh deploy/compose/scripts/stack.sh down-guard
+      # .env.test is always present (committed, fake values) and is enough to interpolate the file.
+      - "{{.COMPOSE}} --env-file deploy/compose/.env.test --profile '*' down -v"
+
+  stack:id:
+    desc: Show the effective project name and host ports for the current STACK_ID
+    cmds:
+      - sh deploy/compose/scripts/stack.sh id
+
+  stack:ls:
+    desc: List the running gitai stacks (project, containers, host ports)
+    cmds:
+      - sh deploy/compose/scripts/stack.sh ls
+
+  certs:
+    desc: mkcert TLS certificates for https://gitai.localtest.me
+    preconditions:
+      - sh: test -f deploy/compose/scripts/make-certs.sh
+        msg: "deploy/compose/scripts/make-certs.sh not found: T02 (dev stack) is not merged yet"
+    cmds:
+      - bash deploy/compose/scripts/make-certs.sh
+
+  migrate:
+    desc: Run Postgres and ClickHouse migrations and seed the default org (the migrate subcommand is T08/T04's)
+    cmds:
+      - pnpm --filter @gitai/api exec tsx src/main.ts migrate
+
+  kind:up:
+    {
+      desc: "Local Kubernetes profile: kind, Calico, Envoy Gateway and the real Helm chart (T49)",
+      cmds: ["bash deploy/kind/scripts/up.sh"],
+    }
+  kind:smoke:
+    { desc: "Smoke tests against the kind cluster (T49)", cmds: ["uv run --group e2e pytest tests/kind -q"] }
+  kind:down:
+    {
+      desc: "Delete the kind cluster, the registry and the compose services kind:up started (T49)",
+      cmds: ["bash deploy/kind/scripts/down.sh"],
+    }
+
+  # ---- docs and secrets ----------------------------------------------------------------------
+
+  docs:lint:
+    desc: Check docs for GFM pitfalls (tables, fences, links)
+    cmds:
+      - uv run docs/diagrams/lint.py
+
+  docs:render:
+    desc: Render the diagrams
+    cmds:
+      - uv run docs/diagrams/render.py
+
+  secrets:scan:
+    desc: gitleaks over the repo and its history
+    cmds:
+      - docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner

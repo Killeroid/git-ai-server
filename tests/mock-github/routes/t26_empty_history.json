@@ -1,0 +1,14 @@
+[
+  {
+    "method": "GET",
+    "path": "/repos/{owner}/{repo}/pulls",
+    "status": 200,
+    "body": []
+  },
+  {
+    "method": "GET",
+    "path": "/repos/{owner}/{repo}/deployments",
+    "status": 200,
+    "body": []
+  }
+]

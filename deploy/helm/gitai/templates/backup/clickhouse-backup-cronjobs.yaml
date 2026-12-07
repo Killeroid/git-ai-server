@@ -1,0 +1,142 @@
+{{/*
+T43: the full (01:00 UTC daily) and incremental (hourly, five past) ClickHouse backups. clickhouse-backup freezes parts with hard links
+inside the server's data directory and uploads them from there, so the pod runs on the node of the ClickHouse pod (podAffinity) and
+mounts the same claim. Step 1 (init container `backup`) creates and uploads the backup; step 2 (container `marker`) runs only after it
+succeeded and writes backups/clickhouse/_last_success.json {"name", "at"}. Any failed step fails the Job (T42's failed-Job alert).
+
+NOT RENDERED BY DEFAULT. The jobs log in as ClickHouse user `gitai_backup` with the password in Secret `gitai-clickhouse-users`, key
+`clickhouse-backup-password`. T42's ClickHouseInstallation has neither yet (docs/questions/T43-q1.md). Without the key a pod would sit in
+CreateContainerConfigError until activeDeadlineSeconds, and with concurrencyPolicy Forbid it would also make the next runs skip. So the
+templates render only when backup.enabled AND backup.credentialsReady are true; the T42 fix-up that adds the user and the secret sets
+credentialsReady in the environment values.
+
+The incremental job diffs from the newest full that is complete (a line of `list remote` marked broken, which is what a full still being
+uploaded looks like, is skipped). If today's full is still uploading it logs and exits 0 without writing the marker (file /work/skip).
+activeDeadlineSeconds: full 6 h (1 TiB at about 100 MB/s is 3 h, doubled), incremental 2 h. The remote retention is 175 backups.
+*/}}
+{{- if and .Values.backup.enabled .Values.identity.workload (dig "credentialsReady" false .Values.backup) }}
+{{- $b := .Values.backup }}
+{{- $registry := required "image.registry is required" .Values.image.registry }}
+{{- $cb := printf "%s/%s:%s" $registry (default "altinity/clickhouse-backup" (dig "image" "repository" "" $b)) (default "2.6.3" (dig "image" "tag" "" $b)) }}
+{{- $az := printf "%s/%s:%s" $registry (default "azure-cli" (dig "azureCli" "repository" "" $b)) (default "2.67.0" (dig "azureCli" "tag" "" $b)) }}
+{{- $pvc := default "data-clickhouse-chi-gitai-main-0-0-0" (dig "clickhouse" "pvc" "" $b) }}
+{{- $jobs := list
+  (dict "name" "clickhouse-backup-full" "schedule" "0 1 * * *" "kind" "full" "deadline" 21600)
+  (dict "name" "clickhouse-backup-incremental" "schedule" "5 * * * *" "kind" "inc" "deadline" 7200) }}
+{{- range $j := $jobs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $j.name }}
+  labels:
+    {{- include "gitai.labels" (dict "ctx" $ "name" "clickhouse-backup") | nindent 4 }}
+spec:
+  schedule: {{ $j.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: {{ $j.deadline }}
+      template:
+        metadata:
+          labels:
+            {{- include "gitai.podLabels" (dict "ctx" $ "name" "clickhouse-backup") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false   # the workload identity webhook projects its own token; this pod never calls the Kubernetes API
+          serviceAccountName: {{ include "gitai.sa" "clickhouse-backup" }}
+          securityContext: { fsGroup: 101, fsGroupChangePolicy: OnRootMismatch }
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels: { clickhouse.altinity.com/chi: gitai }
+          {{- with $.Values.clickhouse.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          initContainers:
+            - name: backup
+              image: {{ $cb }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              command: [/bin/sh, -c]
+              args:
+                - |
+                  set -eu
+                  {{- if eq $j.kind "full" }}
+                  name="full-$(date -u +%Y%m%d)"
+                  # a retry of the same day finds the local leftovers of the failed try
+                  clickhouse-backup delete local "$name" || true
+                  clickhouse-backup create_remote "$name"
+                  {{- else }}
+                  listing="$(clickhouse-backup list remote)"
+                  today="full-$(date -u +%Y%m%d)"
+                  if printf '%s\n' "$listing" | grep -E "^$today " | grep -qi broken; then
+                    echo "today's full backup is still uploading or broken: skipping this incremental" >&2
+                    echo skipped > /work/skip
+                    exit 0
+                  fi
+                  latest="$(printf '%s\n' "$listing" | awk '$1 ~ /^full-/ && tolower($0) !~ /broken/ { print $1 }' | sort | tail -n 1)"
+                  if [ -z "$latest" ]; then echo "no complete full backup in remote storage yet" >&2; exit 1; fi
+                  name="inc-$(date -u +%Y%m%d-%H)"
+                  clickhouse-backup delete local "$name" || true
+                  clickhouse-backup create_remote --diff-from-remote="$latest" "$name"
+                  {{- end }}
+                  echo "$name" > /work/name
+              env:
+                - { name: CLICKHOUSE_BACKUP_CONFIG, value: /etc/clickhouse-backup/config.yml }
+                - name: CLICKHOUSE_PASSWORD
+                  valueFrom: { secretKeyRef: { name: gitai-clickhouse-users, key: clickhouse-backup-password } }
+              resources:
+                requests: { cpu: 500m, memory: 512Mi }
+                limits: { cpu: "2", memory: 2Gi }
+              securityContext:
+                {{- include "gitai.securityContext" $ | nindent 16 }}
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 101
+                runAsGroup: 101
+              volumeMounts:
+                - { name: data, mountPath: /var/lib/clickhouse }
+                - { name: config, mountPath: /etc/clickhouse-backup, readOnly: true }
+                - { name: work, mountPath: /work }
+                - { name: tmp, mountPath: /tmp }
+          containers:
+            - name: marker
+              image: {{ $az }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              command: [/bin/sh, -c]
+              args:
+                - |
+                  set -eu
+                  if [ -f /work/skip ]; then echo "backup skipped: no marker written"; exit 0; fi
+                  export AZURE_CONFIG_DIR=/tmp/az
+                  name="$(cat /work/name)"
+                  printf '{"name": "%s", "at": "%s"}\n' "$name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/_last_success.json
+                  az login --service-principal -u "$AZURE_CLIENT_ID" -t "$AZURE_TENANT_ID" --federated-token "$(cat "$AZURE_FEDERATED_TOKEN_FILE")" --allow-no-subscriptions -o none
+                  az storage blob upload --blob-endpoint {{ $.Values.storage.accountUrl | quote }} --container-name backups --name clickhouse/_last_success.json --file /tmp/_last_success.json --overwrite --auth-mode login -o none
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits: { cpu: "1", memory: 512Mi }
+              securityContext:
+                {{- include "gitai.securityContext" $ | nindent 16 }}
+                runAsNonRoot: true
+                runAsUser: 101
+                runAsGroup: 101
+              volumeMounts:
+                - { name: work, mountPath: /work, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: {{ $pvc }} }
+            - name: config
+              configMap: { name: clickhouse-backup-config }
+            - { name: work, emptyDir: {} }
+            - { name: tmp, emptyDir: {} }
+{{- end }}
+{{- end }}

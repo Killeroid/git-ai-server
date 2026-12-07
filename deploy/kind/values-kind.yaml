@@ -1,0 +1,31 @@
+# Helm values layered on deploy/helm/gitai/values-local.yaml by scripts/up.sh (T49). No secret values.
+# The chart itself is not changed (T49 rules): everything the local profile needs beyond values-local.yaml is here.
+# Passed with --set by up.sh because they depend on the machine: image.tag and network.privateEndpointsCidr.
+publicBaseUrl: https://gitai.kind.localtest.me
+network:
+  # The Envoy Gateway proxy pods are the ingress source for api and web (the chart's AGC range): the pod network.
+  agcCidr: 10.244.0.0/16
+# Sign-in goes through the compose mock-entra (T49-q1): the chart then also reads entra-client-secret from the Secret.
+entra:
+  enabled: true
+extraCaCerts: { configMapName: gitai-extra-ca, key: ca.crt }   # made by scripts/secrets.sh extra-ca from the compose CA
+env:
+  ENTRA_TENANT_ID: 00000000-0000-0000-0000-00000000e17a
+  ENTRA_CLIENT_ID: test-entra-client
+  ENTRA_ADMIN_GROUP_ID: grp-admins
+  ENTRA_MANAGER_GROUP_ID: grp-managers
+  ENTRA_TEAM_GROUP_PREFIX: team-
+  ENTRA_CLAUDE_LICENCE_GROUP_ID: grp-claude
+  # https: the OIDC client refuses an http issuer when APP_ENV=prod (core/src/directory/oidc.ts:173), which the chart always sets.
+  # up.sh runs a TLS front for mock-entra on 8443 (scripts/entra-tls.sh); extraCaCerts below makes api and worker trust its CA.
+  ENTRA_AUTHORITY_URL: https://mock-entra:8443/00000000-0000-0000-0000-00000000e17a/v2.0
+  GRAPH_API_URL: http://mock-entra:8080/graph/v1.0
+  # the compose mocks, as in deploy/compose/.env.test (a test keeps the two in step)
+  GITHUB_API_URL: http://mock-github:8080
+  GITHUB_GRAPHQL_URL: http://mock-github:8080/graphql
+  GITHUB_OAUTH_BASE_URL: http://mock-github:8080
+
+# One node with 8 GB of Docker memory: the chart defaults (api 2 x 1Gi, collector 2 x 512Mi, Cube 1Gi) leave no room for a rolling update.
+api: { replicas: 1, resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { cpu: "2", memory: 2Gi } } }
+otel: { replicas: 1, resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi } } }
+cube: { resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "2", memory: 2Gi } } }

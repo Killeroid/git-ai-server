@@ -1,0 +1,107 @@
+# Owned by T35. Adoption and behaviour, M40 to M43 (07 section 2.5), and `session_count` for /v1/me. M40 to M43 are team
+# level: read them with a team dimension. One row per source row (`src`): sessions started, sessions that reached a note,
+# and OTel active-time rows (person resolved through the email dictionary).
+cubes:
+  - name: Sessions
+    title: Sessions
+    sql: |
+      WITH base AS (
+        SELECT 'session' AS src, s.org_id AS org_id, s.person_id AS person_id, s.session_id AS session_id, s.start_time AS ts,
+               toFloat64(0) AS seconds, toUInt8(0) AS has_code
+        FROM v_sessions AS s
+        UNION ALL
+        SELECT 'note', s.org_id, s.person_id, s.session_id, s.start_time, toFloat64(0), toUInt8(0)
+        FROM v_sessions AS s
+        WHERE s.session_id IN (SELECT session_key FROM note_sessions FINAL WHERE is_deleted = 0)
+        UNION ALL
+        SELECT 'active', a.org_id, dictGetOrNull('gitai.dict_person_by_email', 'person_id', tuple(lower(a.email))), a.session_id, a.ts,
+               a.seconds,
+               toUInt8((a.org_id, a.session_id) IN (
+                 SELECT s.org_id, s.external_session_id FROM v_sessions AS s
+                 INNER JOIN v_session_lines AS l ON l.org_id = s.org_id AND l.session_id = s.session_id
+                 WHERE l.committed_lines > 0 AND s.external_session_id != ''))
+        FROM fact_active_time AS a FINAL
+      ),
+      teamed AS (
+        SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+               if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row,
+               dictGetOrDefault('gitai.dict_team', 'member_count', (x.org_id, ifNull(t.effective_team_id, toUUID('00000000-0000-0000-0000-000000000000'))), toUInt32(0)) AS team_size
+        FROM base AS x
+        LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+          ON t.org_id = x.org_id AND t.person_id = x.person_id
+      ),
+      weekly AS (
+        SELECT org_id, effective_team_id, toStartOfWeek(ts, 1) AS week,
+               uniqExactIf(person_id, src IN ('note', 'active') AND isNotNull(person_id)) / nullIf(max(team_size), 0) AS share
+        FROM teamed WHERE isNotNull(effective_team_id)
+        GROUP BY org_id, effective_team_id, week
+      ),
+      adoption AS (
+        SELECT org_id, effective_team_id,
+               arrayMap(w -> w.1, series) AS ws, arrayMap(w -> w.2, series) AS shares,
+               arrayFirstIndex(i -> i + 3 <= length(ws) AND shares[i] >= 0.5 AND shares[i + 1] >= 0.5 AND shares[i + 2] >= 0.5
+                                    AND shares[i + 3] >= 0.5 AND ws[i + 3] = ws[i] + 21, arrayEnumerate(ws)) AS idx,
+               if(idx = 0, NULL, ws[idx]) AS adoption_week
+        FROM (SELECT org_id, effective_team_id, arraySort(w -> w.1, groupArray((week, ifNull(share, 0)))) AS series
+              FROM weekly GROUP BY org_id, effective_team_id)
+      )
+      SELECT t.*, a.adoption_week AS adoption_week
+      FROM teamed AS t
+      LEFT JOIN adoption AS a ON a.org_id = t.org_id AND a.effective_team_id = t.effective_team_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', session_id, '|', toString(ts), '|', ifNull(toString(person_id), ''), '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: week
+        sql: ts
+        type: time
+      - name: person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        meta:
+          person_level: true
+      - name: adoption_week
+        title: Team adoption week
+        sql: toDateTime(adoption_week)
+        type: time
+    measures:
+      - name: session_count
+        title: Sessions started
+        sql: "uniqExactIf(session_id, src = 'session')"
+        type: number
+        meta:
+          metric_id: M40
+      - name: active_ai_users_share
+        title: Active AI users
+        sql: "uniqExactIf(person_id, src IN ('note', 'active') AND isNotNull(person_id)) / nullIf(max(team_size), 0)"
+        type: number
+        meta:
+          metric_id: M40
+      - name: active_time_seconds
+        title: Active time (seconds)
+        sql: "sumIf(seconds, src = 'active')"
+        type: number
+        meta:
+          metric_id: M41
+      - name: sessions_without_code_share
+        title: Sessions with no code
+        sql: "uniqExactIf(session_id, src = 'active' AND has_code = 0) / nullIf(uniqExactIf(session_id, src = 'active'), 0)"
+        type: number
+        meta:
+          metric_id: M42

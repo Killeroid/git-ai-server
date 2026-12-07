@@ -1,0 +1,6 @@
+flowchart LR
+  S0["Stage 0<br/>AI edit proposed"] -- "accept / reject: human rejection<br/>(OTel code_edit_tool.decision)" --> S1["Stage 1<br/>gross agent output, incl. self-rewrites<br/>(Checkpoint deltas; churn, not rejection, D39)"]
+  S1 -- "agent churn ratio (M12)" --> S2["Stage 2<br/>AI lines committed<br/>(note on the commit)"]
+  S2 -- "of which unedited<br/>(ai_accepted)" --> S3["Stage 3<br/>AI lines at PR peak<br/>(pr_snapshot)"]
+  S3 -- "removed in review /<br/>PR closed unmerged" --> S4["AI lines landed on main<br/>(pr_final)"]
+  S4 -- "edited, reverted, deleted<br/>(line_lifecycle, P2)" --> S5["AI lines surviving<br/>at 7 / 30 / 90 days"]

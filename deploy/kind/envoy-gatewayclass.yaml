@@ -1,0 +1,36 @@
+# The GatewayClass `envoy` that the chart's Gateway names (values-local gateway.className), served by Envoy Gateway 1.2.1.
+# kind has no load balancer: the Envoy Service is a NodePort, fixed at 30443, and cluster.yaml maps host port 443 to it.
+# UNVERIFIED on a cluster: the port name and targetPort follow Envoy Gateway's naming (listener port 443 is served on 10443).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: kind
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: NodePort
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - name: https-443
+                  port: 443
+                  protocol: TCP
+                  targetPort: 10443
+                  nodePort: 30443
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: kind
+    namespace: envoy-gateway-system

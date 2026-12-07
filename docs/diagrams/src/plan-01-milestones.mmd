@@ -1,0 +1,12 @@
+flowchart LR
+  M0["M0<br/>Scaffold<br/>compose, CI, TLS"] --> M1["M1<br/>Identity & auth<br/>orgs, sign-in, device flow"]
+  M1 --> M2["M2<br/>Notes store"]
+  M1 --> M3["M3<br/>Events, transcripts,<br/>OTel pipe"]
+  M2 --> M4["M4<br/>GitHub App,<br/>repo/PR model"]
+  M4 --> M5["M5<br/>Merge<br/>reconciliation"]
+  M5 --> M6["M6<br/>Rejection funnel"]
+  M3 --> M6
+  M3 --> M7["M7<br/>Cube + dashboard"]
+  M6 --> M7
+  M7 --> M8["M8<br/>Azure rollout,<br/>pilot"]
+  M8 --> P2["Phase 2<br/>line survival, OTel dashboards,<br/>other OTel tools, PR checks,<br/>incident tracing"]

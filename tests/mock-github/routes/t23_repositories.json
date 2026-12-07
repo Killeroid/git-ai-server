@@ -1,0 +1,20 @@
+[
+  {
+    "method": "GET",
+    "path": "/repositories/1001",
+    "status": 200,
+    "body": { "id": 1001, "full_name": "acme/alpha", "default_branch": "main", "private": true, "archived": false, "fork": false }
+  },
+  {
+    "method": "GET",
+    "path": "/repositories/1002",
+    "status": 200,
+    "body": { "id": 1002, "full_name": "acme/beta", "default_branch": "main", "private": true, "archived": false, "fork": false }
+  },
+  {
+    "method": "GET",
+    "path": "/repositories/1003",
+    "status": 200,
+    "body": { "id": 1003, "full_name": "acme/gamma", "default_branch": "main", "private": true, "archived": false, "fork": false }
+  }
+]

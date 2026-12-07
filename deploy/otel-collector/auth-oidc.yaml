@@ -1,0 +1,21 @@
+# Single-org mode: per-user OTel JWTs minted by the api (T19), verified against its discovery document and JWKS.
+# Needs PUBLIC_BASE_URL, ORG_ID and, in dev, the mkcert CA (SSL_CERT_FILE).
+extensions:
+  oidc:
+    issuer_url: ${env:PUBLIC_BASE_URL}
+    audience: gitai-otel
+    username_claim: email
+receivers:
+  otlp:
+    protocols:
+      http:
+        auth: { authenticator: oidc }
+      grpc:
+        auth: { authenticator: oidc }
+processors:
+  resource/org:
+    attributes:
+      - { key: gitai.org_id, action: delete }
+      - { key: gitai.org_id, value: "${env:ORG_ID}", action: insert }
+service:
+  extensions: [health_check, oidc]

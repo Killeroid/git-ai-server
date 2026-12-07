@@ -1,0 +1,31 @@
+# Owned by T35. The people of an org (membership rows with the person's name data from dict_person).
+cubes:
+  - name: public_v1_user_status
+    title: Users (CLI)
+    sql: |
+      SELECT m.org_id AS org_id, toString(m.person_id) AS user_id,
+             dictGetOrDefault('gitai.dict_person', 'primary_email', tuple(m.person_id), '') AS author_email
+      FROM org_memberships AS m FINAL
+      WHERE m.is_deleted = 0
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: user_id
+        sql: user_id
+        type: string
+        primary_key: true
+        public: true
+        meta:
+          person_level: true
+      - name: author_email
+        sql: author_email
+        type: string
+        meta:
+          person_level: true
+    measures:
+      - name: count
+        type: count
+        meta:
+          metric_id: compat

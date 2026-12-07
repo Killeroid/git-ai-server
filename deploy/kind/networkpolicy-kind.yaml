@@ -1,0 +1,30 @@
+# NetworkPolicies the local profile adds in namespace gitai, beside the chart's default-deny and per-flow allows (T49).
+# The chart's flows reach private endpoints on 5432 and 443 only. Here the stores and mocks are compose containers
+# (Azurite 10000, Mailpit 1025, mock-github and mock-entra 8080, mock-entra TLS front 8443, Squid 3128), so every pod may reach the compose network,
+# and the pods of the operator may reach the API server, which listens on the kind node at 6443.
+# __COMPOSE_CIDR__ and __KIND_CIDR__ are replaced by scripts/up.sh with the subnets Docker assigned.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kind-allow-compose-egress
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: __COMPOSE_CIDR__ }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kind-allow-apiserver-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: altinity-clickhouse-operator
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: __KIND_CIDR__ }
+      ports:
+        - { protocol: TCP, port: 6443 }

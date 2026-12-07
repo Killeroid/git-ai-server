@@ -1,0 +1,50 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "a0aae4b66a6617906c0207afa839665e8a352a2c6289eec4a3fc5185a3e52634",
+      "event_id": 1,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 1,
+        "t": 1730000000,
+        "v": {
+          "0": 5,
+          "2": 5,
+          "3": [
+            "all"
+          ],
+          "5": [
+            0
+          ]
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "committed",
+        "values": {
+          "ai_additions": [
+            0
+          ],
+          "git_diff_added_lines": 5,
+          "human_additions": 5,
+          "tool_model_pairs": [
+            "all"
+          ]
+        }
+      }
+    }
+  ]
+}

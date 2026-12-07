@@ -1,0 +1,21 @@
+flowchart TD
+  C["default-branch commit C<br/>(first parent P)"] --> T["touched files only"]
+  T --> BC["git blame -M -C at C"]
+  T --> BP["git blame -M -C at P"]
+  BC --> BI{"line's origin = C?"}
+  BI -- "yes" --> BR["BIRTH<br/>classify via C's note_ranges:<br/>ai(session) / human / untracked"]
+  BI -- "no (moved/copied)" --> NO["no event"]
+  BP --> DI{"(origin_commit, origin_line)<br/>still present in C's blame?"}
+  DI -- "yes" --> NO
+  DI -- "no" --> DE["DEATH"]
+  DE --> CA{"cause"}
+  CA -- "C reverts origin<br/>('This reverts commit …')" --> R1["revert"]
+  CA -- "file removed, not renamed" --> R2["file_delete"]
+  CA -- "replacement lines are AI" --> R3["ai_edit"]
+  CA -- "otherwise" --> R4["human_edit"]
+  BR --> AGG["aggregate per (origin_commit, session,<br/>file, C, cause) → ClickHouse"]
+  R1 --> AGG
+  R2 --> AGG
+  R3 --> AGG
+  R4 --> AGG
+  AGG --> SV["survival(h) = births − deaths<br/>with killed_at < landed_at + h,<br/>by landing week, AI vs human"]

@@ -1,0 +1,61 @@
+# Owned by T35. M30 API-equivalent cost. One source per agent: Claude Code from the OTel cost (fact_cc_cost, person
+# resolved by email), every other agent from the TokenUsage estimate (D11, MET-035). Never "spend".
+cubes:
+  - name: Cost
+    title: API-equivalent cost
+    sql: |
+      SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+             if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+      FROM (
+        SELECT org_id, person_id, tool, model, '' AS skill, '' AS mcp_server, bucket_ts AS ts, est_cost_micro_usd / 1000000 AS cost
+        FROM fact_token_usage FINAL
+        WHERE tool NOT IN ('claude', 'claude_code')
+        UNION ALL
+        SELECT org_id, dictGetOrNull('gitai.dict_person_by_email', 'person_id', tuple(lower(email))) AS person_id,
+               tool, model, skill, mcp_server, ts, cost_usd AS cost
+        FROM fact_cc_cost FINAL
+      ) AS x
+      LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: tool
+        sql: tool
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: skill
+        sql: skill
+        type: string
+      - name: mcp_server
+        sql: mcp_server
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: day
+        sql: ts
+        type: time
+      - name: person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        meta:
+          person_level: true
+    measures:
+      - name: api_equivalent_cost
+        title: API-equivalent cost
+        sql: sum(cost)
+        type: number
+        meta:
+          metric_id: M30

@@ -1,0 +1,26 @@
+.os {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 16px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.os label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.command {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

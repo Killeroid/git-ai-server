@@ -1,0 +1,57 @@
+flowchart TB
+  subgraph Clients["Clients"]
+    DEV["Developer laptops<br/>(git-ai, Claude Code, other AI tools)"]
+    CDP["CD pipelines<br/>(optional, D33)"]
+    BR["Browsers"]
+  end
+  GHC["GitHub<br/>(App webhooks)"]
+  ENTRA["Microsoft Entra ID<br/>(and other OIDC IdPs, D64)"]
+
+  subgraph AZ["Azure subscription (deployment region)"]
+    AGC["Application Gateway for Containers<br/>+ WAF<br/>TLS: Key Vault cert"]
+    subgraph AKS["AKS cluster"]
+      direction TB
+      subgraph NSapp["ns: gitai"]
+        APIp["api pods (2)"]
+        WEBp["web pod (1)"]
+        WRKp["worker pod (1, max 2)<br/>+ Azure Disk PVC (mirrors)"]
+        CUBEp["Cube pod (1)"]
+        OTCp["OTel Collector (2)"]
+      end
+      subgraph NSch["ns: clickhouse"]
+        CHp["ClickHouse, single node (D35)<br/>(Altinity operator)<br/>Premium SSD PVC, 1 TB start<br/>incl. otel_quarantine db"]
+      end
+    end
+    PGF[("Azure Database for PostgreSQL<br/>Flexible Server (zone-redundant HA, PITR)")]
+    BLOB[("Azure Blob Storage<br/>raw uploads (D52), ClickHouse backups, CAS")]
+    KV["Azure Key Vault<br/>(CSI driver)"]
+    ACR["Azure Container Registry"]
+    MON["Azure Monitor / Log Analytics<br/>(platform ops)"]
+    FW["Azure Firewall (Basic)<br/>egress allow-list (D61)"]
+    ACS["Azure Communication Services<br/>Email (SMTP, D64)"]
+  end
+
+  DEV -- "HTTPS + OTLP" --> AGC
+  BR -- "HTTPS" --> AGC
+  GHC -- "webhooks" --> AGC
+  CDP -- "POST /v1/deployments" --> AGC
+  AGC --> APIp
+  AGC --> WEBp
+  APIp -- "OTLP proxy (D62)" --> OTCp
+  APIp -- "email" --> ACS
+  WEBp -- "OIDC" --> ENTRA
+  APIp --> PGF
+  APIp --> CHp
+  APIp --> BLOB
+  APIp --> CUBEp
+  CUBEp --> CHp
+  OTCp --> CHp
+  WRKp --> PGF
+  WRKp --> CHp
+  WRKp -- "git fetch, REST (via firewall)" --> GHC
+  AKS -- "all egress" --> FW
+  CHp -- "dictionaries" --> PGF
+  CHp -- "backups" --> BLOB
+  AKS -. "secrets" .-> KV
+  AKS -. "images" .-> ACR
+  AKS -. "logs, metrics" .-> MON

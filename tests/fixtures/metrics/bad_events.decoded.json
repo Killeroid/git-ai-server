@@ -1,0 +1,82 @@
+{
+  "errors": [
+    {
+      "error": "t is missing or not a u32",
+      "index": 1
+    },
+    {
+      "error": "event is not an object",
+      "index": 2
+    },
+    {
+      "error": "v is not an object",
+      "index": 3
+    }
+  ],
+  "events": [
+    {
+      "attrs": {
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "05235fa1441cdd91ffefc5897ddc7a6d9f62777d79887e47b6dfa07071027cf9",
+      "event_id": 1,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha"
+        },
+        "e": 1,
+        "t": 1730000000,
+        "v": {
+          "0": 3,
+          "3": [
+            "all"
+          ],
+          "5": [
+            0
+          ]
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "committed",
+        "values": {
+          "ai_additions": [
+            0
+          ],
+          "human_additions": 3,
+          "tool_model_pairs": [
+            "all"
+          ]
+        }
+      }
+    },
+    {
+      "attrs": {},
+      "event_hash": "f173ff316dbf3f67086c64c453b12e70e8cb30fb502ccd1e535e9ba0c640585e",
+      "event_id": 99,
+      "index": 4,
+      "raw": {
+        "e": 99,
+        "t": 1,
+        "v": {
+          "0": 1
+        }
+      },
+      "ts": "1970-01-01T00:00:01.000Z",
+      "values": {
+        "event_id": 99,
+        "kind": "unknown",
+        "raw": {
+          "e": 99,
+          "t": 1,
+          "v": {
+            "0": 1
+          }
+        }
+      }
+    }
+  ]
+}

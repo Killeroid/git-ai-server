@@ -1,0 +1,70 @@
+# Validates the Azure infrastructure and the Helm chart (T42; 09 section 10 A6, G32, G38 item 8). No Azure credentials are needed
+# except for the manual what-if. Owned by T42.
+name: infra-validate
+
+on:
+  pull_request:
+    paths: ["deploy/infra/**", "deploy/helm/**", ".github/workflows/infra-validate.yml"]
+  workflow_dispatch:
+    inputs:
+      what_if:
+        description: "Run az deployment sub what-if for staging (needs the AZURE_* secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # only used by the what-if login
+
+env:
+  BICEP_VERSION: v0.30.23
+  HELM_VERSION: v3.16.3
+  KUBECONFORM_VERSION: v0.6.7
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Install helm and kubeconform
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp
+          sudo install /tmp/linux-amd64/helm /usr/local/bin/helm
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C /tmp kubeconform
+          sudo install /tmp/kubeconform /usr/local/bin/kubeconform
+      - name: Bicep build and lint
+        run: |
+          az bicep install --version "$BICEP_VERSION"
+          az bicep build -f deploy/infra/bicep/main.bicep --stdout > /dev/null
+          az bicep lint -f deploy/infra/bicep/main.bicep
+      - name: Helm lint and kubeconform
+        run: |
+          set -euo pipefail
+          helm repo add altinity https://helm.altinity.com
+          helm dependency build deploy/helm/gitai
+          helm lint deploy/helm/gitai -f deploy/helm/gitai/values-staging.yaml
+          helm template gitai deploy/helm/gitai -n gitai -f deploy/helm/gitai/values-staging.yaml | kubeconform -strict -ignore-missing-schemas -summary
+          helm template gitai deploy/helm/gitai -n gitai -f deploy/helm/gitai/values-local.yaml | kubeconform -strict -ignore-missing-schemas -summary
+      - name: Tests
+        run: uv run --group e2e pytest deploy/helm/tests deploy/infra/tests -q
+
+  what-if:
+    if: github.event_name == 'workflow_dispatch' && inputs.what_if
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: what-if (staging)
+        env:
+          GITAI_PG_ADMIN_PASSWORD: ${{ secrets.GITAI_PG_ADMIN_PASSWORD }}
+        run: |
+          az deployment sub what-if --location "${{ vars.AZURE_LOCATION }}" \
+            --parameters deploy/infra/bicep/params/staging.bicepparam

@@ -1,0 +1,11 @@
+# Excluded from the image build context (T02 owns server/Dockerfile). BuildKit reads this file, not server/.dockerignore,
+# because the build context is the repo root. deploy/, server/migrations/ and the lockfiles stay in the context.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+server/packages/native/target
+server/packages/native/*.node
+web
+tests
+docs
+.git

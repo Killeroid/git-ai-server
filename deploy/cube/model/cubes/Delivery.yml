@@ -1,0 +1,98 @@
+# Owned by T35. Delivery metrics M20 and M26 to M29 (07 section 2.3; capture in the MVP, dashboards in Phase 2).
+# M27 and M28 are NULL for repos with no production signal configured: "not configured" is never 0 (PRD-011).
+# One row per source row (`src`). No person-level dimension: M29 is team level only.
+cubes:
+  - name: Delivery
+    title: Delivery
+    sql: |
+      SELECT x.*, dictGetOrDefault('gitai.dict_repo_production', 'configured', tuple(x.repo_id), toUInt8(0)) AS configured,
+             t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+             if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+      FROM (
+        SELECT 'pr_merge' AS src, org_id, repo_id, author_person_id AS person_id, merged_at AS ts,
+               dateDiff('second', coalesce(first_commit_at, opened_at), merged_at) AS secs, '' AS conclusion, '' AS status
+        FROM fact_pr FINAL WHERE isNotNull(merged_at)
+        UNION ALL
+        SELECT 'pr_open', org_id, repo_id, author_person_id, opened_at, NULL, '', '' FROM fact_pr FINAL
+        UNION ALL
+        SELECT 'review', org_id, repo_id, reviewer_person_id, submitted_at, NULL, '', '' FROM fact_pr_review FINAL WHERE isNotNull(submitted_at)
+        UNION ALL
+        SELECT 'commit', org_id, repo_id, author_person_id, landed_at, NULL, '', '' FROM repo_commits FINAL
+        WHERE is_deleted = 0 AND landed = 1 AND isNotNull(landed_at)
+        UNION ALL
+        SELECT 'check', org_id, repo_id, NULL, completed_at, NULL, conclusion, '' FROM fact_check_run FINAL WHERE isNotNull(completed_at)
+        UNION ALL
+        SELECT 'lead', org_id, repo_id, author_person_id, in_production_at,
+               dateDiff('second', landed_at, in_production_at), '', ''
+        FROM repo_commits FINAL WHERE is_deleted = 0 AND landed = 1 AND isNotNull(in_production_at) AND isNotNull(landed_at)
+        UNION ALL
+        SELECT 'deploy', org_id, repo_id, NULL, created_at, NULL, '', status FROM fact_deployment FINAL WHERE is_production = 1
+      ) AS x
+      LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', toString(repo_id), '|', toString(ts), '|', toString(ifNull(secs, 0)), '|', ifNull(toString(person_id), ''), '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: repo_id
+        sql: toString(repo_id)
+        type: string
+      - name: week
+        sql: ts
+        type: time
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: production_configured
+        sql: configured
+        type: number
+    measures:
+      - name: cycle_time_p50
+        title: PR cycle time (median, seconds)
+        sql: "quantileIf(0.5)(secs, src = 'pr_merge')"
+        type: number
+        meta:
+          metric_id: M20
+      - name: cycle_time_p90
+        title: PR cycle time (p90, seconds)
+        sql: "quantileIf(0.9)(secs, src = 'pr_merge')"
+        type: number
+        meta:
+          metric_id: M20
+      - name: ci_failure_rate
+        title: CI failure rate
+        sql: "countIf(src = 'check' AND conclusion = 'failure') / nullIf(countIf(src = 'check'), 0)"
+        type: number
+        meta:
+          metric_id: M26
+      - name: lead_time_to_production_p50
+        title: Lead time to production (median, seconds)
+        sql: "if(countIf(src = 'lead' AND configured = 1) = 0, NULL, quantileIf(0.5)(secs, src = 'lead' AND configured = 1))"
+        type: number
+        meta:
+          metric_id: M27
+      - name: change_failure_rate
+        title: Change-failure rate
+        sql: "if(countIf(src = 'deploy' AND configured = 1) = 0, NULL, countIf(src = 'deploy' AND configured = 1 AND status IN ('failure', 'error')) / countIf(src = 'deploy' AND configured = 1))"
+        type: number
+        meta:
+          metric_id: M28
+      - name: throughput_per_engineer_week
+        title: Merged PRs per active engineer-week
+        sql: "countIf(src = 'pr_merge') / nullIf(uniqExactIf(tuple(person_id, toStartOfWeek(ts, 1)), src IN ('pr_merge', 'pr_open', 'review', 'commit') AND isNotNull(person_id)), 0)"
+        type: number
+        meta:
+          metric_id: M29

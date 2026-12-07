@@ -1,0 +1,88 @@
+# Owned by T35. M14 review rejection per PR and AI session (fact_pr_final through v_pr_review_rejection, which leaves out
+# the '' row that carries the human lines).
+cubes:
+  - name: PullRequests
+    title: Pull requests
+    sql: |
+      SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+             if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+      FROM (
+        SELECT f.org_id AS org_id, f.repo_id AS repo_id, f.pr_id AS pr_id, f.outcome AS outcome, f.merge_method AS merge_method,
+               f.closed_at AS closed_at, f.session_key AS session_key, f.agent AS agent, f.model AS model,
+               f.peak_ai_lines AS peak_ai_lines, f.landed_ai_lines AS landed_ai_lines, f.rejected_ai_lines AS rejected_ai_lines,
+               p.author_person_id AS person_id, p.ai_share_landed AS ai_share_landed
+        FROM v_pr_review_rejection AS f
+        LEFT JOIN (SELECT org_id, pr_id, author_person_id, ai_share_landed FROM fact_pr FINAL) AS p
+          ON p.org_id = f.org_id AND p.pr_id = f.pr_id
+      ) AS x
+      LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(pr_id), '|', session_key, '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: pr_id
+        sql: toString(pr_id)
+        type: string
+      - name: repo_id
+        sql: toString(repo_id)
+        type: string
+      - name: outcome
+        sql: outcome
+        type: string
+      - name: merge_method
+        sql: merge_method
+        type: string
+      - name: agent
+        sql: agent
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: closed_week
+        sql: closed_at
+        type: time
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: ai_share_landed
+        sql: ai_share_landed
+        type: number
+      - name: ai_share_band
+        sql: "multiIf(isNull(ai_share_landed), NULL, ai_share_landed < 0.25, '0–25%', ai_share_landed < 0.75, '25–75%', '75–100%')"
+        type: string
+    measures:
+      - name: review_rejection
+        title: Review rejection
+        sql: "sum(rejected_ai_lines) / nullIf(sum(peak_ai_lines), 0)"
+        type: number
+        meta:
+          metric_id: M14
+      - name: peak_ai_lines
+        sql: sum(peak_ai_lines)
+        type: number
+        meta:
+          metric_id: M14
+      - name: landed_ai_lines
+        sql: sum(landed_ai_lines)
+        type: number
+        meta:
+          metric_id: M14
+      - name: rejected_ai_lines
+        sql: sum(rejected_ai_lines)
+        type: number
+        meta:
+          metric_id: M14

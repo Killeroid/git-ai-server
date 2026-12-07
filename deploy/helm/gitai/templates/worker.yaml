@@ -1,0 +1,68 @@
+{{/* Each replica has its own mirror disk (D35); scaling to 2 costs a second set of mirrors. */}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: worker
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "worker") | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  serviceName: worker
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels:
+        {{- include "gitai.podLabels" (dict "ctx" . "name" "worker") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "gitai.sa" "worker" }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "gitai.serverPodSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "gitai.image" (dict "ctx" . "name" "gitai-server") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            {{- toYaml .Values.worker.command | nindent 12 }}
+          env:
+            {{- include "gitai.appEnv" (dict "ctx" . "secret" "gitai-secrets" "chUser" "gitai_worker" "chKey" "clickhouse-worker-password" "heap" .Values.worker.nodeMaxOldSpaceMiB "gitaiBin" true "extraCa" true) | nindent 12 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- include "gitai.serverSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            {{- include "gitai.tmpMount" . | nindent 12 }}
+            {{- include "gitai.caMount" . | nindent 12 }}
+            - { name: mirrors, mountPath: /var/lib/gitai/mirrors }
+            - { name: sandboxes, mountPath: /var/lib/gitai/sandboxes }
+            - { name: home, mountPath: /home/gitai }
+            - { name: secrets, mountPath: /secrets, readOnly: true }
+      volumes:
+        {{- include "gitai.tmpVolume" . | nindent 8 }}
+        {{- include "gitai.caVolume" . | nindent 8 }}
+        # T33 reconciliation sandboxes: one full clone per running job. Per pod on purpose (never a shared RWX volume): the startup
+        # sweep and the process kill only see this pod's own processes. fsGroup 10001 makes the emptyDirs writable by uid 10001.
+        - name: sandboxes
+          emptyDir: { sizeLimit: {{ .Values.worker.sandboxSizeLimit | quote }} }
+        # HOME of uid 10001 (/home/gitai does not exist in the image): git and git-ai write their config and caches here
+        - name: home
+          emptyDir: { sizeLimit: 256Mi }
+        {{- include "gitai.secretsVolume" (dict "secret" "gitai-secrets") | nindent 8 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: mirrors
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ include "gitai.storageClass" (dict "ctx" . "default" .Values.worker.mirrorStorageClass) }}
+        resources:
+          requests:
+            storage: {{ .Values.worker.mirrorStorage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+spec:
+  clusterIP: None
+  selector: { app: worker }

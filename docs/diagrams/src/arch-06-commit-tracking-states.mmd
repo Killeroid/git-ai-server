@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> pending: commit seen<br/>(landed_scan / PR sync), no note
+  [*] --> tracked: commit seen, note exists
+  [*] --> merge: 2+ parents, no note,<br/>no conflict-resolution lines (D36)
+  pending --> bot: author / committer / trailer<br/>is a known agent identity (D43)
+  bot --> tracked: note arrives (note wins)
+  bot --> [*]
+  merge --> [*]
+  pending --> tracked: note_arrived
+  pending --> untracked: 24h grace expired (sweep)
+  untracked --> tracked: late note_arrived
+  tracked --> tracked: new note version<br/>(precedence rules, D9)
+  tracked --> [*]
+  untracked --> [*]

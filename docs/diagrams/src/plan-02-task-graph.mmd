@@ -1,0 +1,78 @@
+flowchart LR
+  subgraph M0["M0 Foundation"]
+    T01 --> T02 & T03 & T06
+    T06 --> T07
+    T03 --> T04 --> T05 & T08
+    T02 --> T09
+    T08 --> T09
+  end
+  subgraph M1["M1 Identity"]
+    T10 --> T11 & T12
+    T11 --> T13
+    T12 --> T13
+  end
+  subgraph M2M3["M2–M3 Notes and telemetry"]
+    T14
+    T16 --> T15 & T17
+    T14 --> T15
+    T18 --> T19
+    T20
+    T21
+  end
+  subgraph M4["M4 GitHub"]
+    T22 --> T23 & T25 & T27
+    T23 --> T24 & T26
+    T25 --> T26 & T28 & T29
+    T24 --> T28 & T29 & T31
+    T30
+  end
+  subgraph M5M6["M5–M6 Reconciliation and funnel"]
+    T33 --> T34 --> T32
+  end
+  subgraph M7["M7 Analytics"]
+    T35 --> T36 --> T37
+    T35 --> T39
+  T39 --> T37
+    T29 --> T38
+    T38 --> T35
+    T31 & T38 & T39 --> T40
+    T35 & T36 --> T47
+    T18 & T24 & T30 & T34 --> T50
+    T50 --> T36 & T37 & T39
+    T40 --> T48
+  end
+  subgraph M8["M8 Rollout"]
+    T41
+    T42 --> T43 & T46 & T49
+    T44
+    T45
+  end
+  T08 --> T10 & T20 & T22
+  T05 --> T14 & T18 & T22 & T30 & T41
+  T06 --> T14 & T16 & T24
+  T07 --> T23
+  T02 --> T18 & T42 & T49
+  T09 --> T49
+  T10 --> T27 & T39
+  T12 --> T14 & T16 & T21 & T35
+  T11 --> T19
+  T14 --> T24 & T33
+  T23 --> T33
+  T24 --> T33
+  T25 --> T33
+  T28 --> T32
+  T16 --> T31 & T35 & T41 & T44
+  T18 --> T35 & T40
+  T30 --> T35
+  T34 --> T35
+  T17 --> T36 & T40 & T41
+  T13 --> T37 & T40
+  T24 --> T40
+  T27 --> T40
+  T15 --> T43
+  T09 --> T44 & T18 & T20
+  T20 --> T13
+  T19 --> T45
+  T20 --> T45
+  T10 & T12 & T13 & T22 & T30 --> T47
+  T10 & T12 & T13 & T14 & T16 & T17 & T19 --> T48

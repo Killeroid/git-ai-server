@@ -1,0 +1,52 @@
+# Owned by T35. Agent checkpoints (M11).
+cubes:
+  - name: public_v1_ai_checkpoint_events
+    title: AI checkpoints (CLI)
+    sql: |
+      SELECT org_id, session_id, tool, model, file_path, repo_url, checkpoint_ts, person_id, lines_added, lines_deleted
+      FROM fact_checkpoint FINAL
+      WHERE kind = 'ai_agent'
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: owner_person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        public: false
+        meta:
+          person_level: true
+      - name: session_id
+        sql: session_id
+        type: string
+      - name: tool
+        sql: tool
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: file_path
+        sql: file_path
+        type: string
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: checkpoint_time
+        sql: checkpoint_ts
+        type: time
+    measures:
+      - name: count
+        type: count
+        meta:
+          metric_id: M11
+      - name: lines_added
+        sql: sum(lines_added)
+        type: number
+        meta:
+          metric_id: M11
+      - name: lines_deleted
+        sql: sum(lines_deleted)
+        type: number
+        meta:
+          metric_id: M11

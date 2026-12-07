@@ -1,0 +1,101 @@
+erDiagram
+  orgs ||--o{ org_memberships : "has members (D63)"
+  people ||--o{ org_memberships : "belongs to"
+  orgs ||--o{ org_entra_groups : "Entra groups (D63)"
+  orgs ||--o{ org_email_domains : "allowed domains (D64)"
+  orgs ||--o{ org_join_requests : "join requests (D64)"
+  people ||--o{ org_join_requests : requests
+  people ||--o{ person_identities : "signs in as (D64)"
+  oidc_providers ||--o{ orgs : "sign-in for (D64)"
+  people ||--o{ platform_role_grants : "platform roles (D63)"
+  teams ||--o{ team_managers : "managed by (D63)"
+  orgs ||--o{ teams : has
+  people ||--o{ person_emails : "known as"
+  teams ||--o{ team_members : has
+  people ||--o{ team_members : "member of"
+  people ||--o{ oauth_tokens : holds
+  orgs ||--o{ api_keys : issues
+  orgs ||--o{ git_installations : has
+  git_installations ||--o{ repos : grants
+  repos ||--o{ repo_commits : contains
+  repos ||--o{ pull_requests : has
+  repos ||--o{ pushes : receives
+  pushes ||--o{ push_commits : carries
+  repos ||--o{ check_runs : runs
+  repos ||--o{ deployments : deploys
+  deployments ||--o{ deployment_statuses : reports
+  pull_requests ||--o{ pr_commits : includes
+  pull_requests ||--o{ pr_landed_commits : produced
+  pull_requests ||--o{ pr_events : timeline
+  pull_requests ||--o{ pr_reviews : reviewed
+  pull_requests ||--o{ pr_review_threads : discussed
+  pr_review_threads ||--o{ pr_review_comments : contains
+  people ||--o{ github_accounts : "linked as"
+  notes ||--o{ note_versions : "versioned as"
+  notes ||--o{ note_sessions : "parsed into"
+  notes ||--o{ note_ranges : "parsed into"
+  repo_commits }o--o| notes : "commit_sha (read across orgs, D63)"
+  person_emails }o--o| repo_commits : "author_email"
+  orgs ||--o{ jobs : queues
+  orgs ||--o{ audit_log : records
+  orgs ||--o{ settings : configures
+  orgs ||--o{ repo_production_config : "production signal (D33)"
+  repos ||--o| repo_production_config : overrides
+  orgs ||--o{ client_installs : tracks
+  people ||--o{ client_installs : runs
+  orgs ||--o{ webhook_deliveries : receives
+  teams |o--o{ teams : "parent of (D47)"
+  people ||--o{ api_keys : "personal keys (D48)"
+  repos ||--o{ repo_aliases : "also known as (D53)"
+  orgs ||--o{ agent_identities : "bot list (D43)"
+
+  notes {
+    uuid org_id PK
+    text commit_sha PK
+    int current_version
+    text content
+    text parse_status
+  }
+  repo_commits {
+    uuid org_id PK
+    uuid repo_id PK
+    text commit_sha PK
+    bool landed
+    bool created_by_platform
+    text tracking
+    text bot_identity
+  }
+  pull_requests {
+    uuid id PK
+    uuid repo_id
+    int number
+    text state
+    text merge_method
+  }
+  pr_review_comments {
+    bigint github_comment_id PK
+    text path
+    int line
+    text target_kind
+    text target_session_key
+  }
+  github_accounts {
+    bigint github_user_id PK
+    text login
+    uuid person_id
+    text link_source
+  }
+  note_ranges {
+    text commit_sha
+    text file_path
+    text session_key
+    int start_line
+    int end_line
+  }
+  jobs {
+    uuid id PK
+    text kind
+    text status
+    text waiting_on
+    timestamptz deadline
+  }

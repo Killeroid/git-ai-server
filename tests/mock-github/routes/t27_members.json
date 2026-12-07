@@ -1,0 +1,11 @@
+{
+  "method": "GET",
+  "path": "/orgs/acme/members",
+  "status": 200,
+  "body": [
+    { "login": "alice", "id": 501, "type": "User" },
+    { "login": "bob", "id": 502, "type": "User" },
+    { "login": "carol", "id": 503, "type": "User" },
+    { "login": "copilot-swe-agent[bot]", "id": 900, "type": "Bot" }
+  ]
+}

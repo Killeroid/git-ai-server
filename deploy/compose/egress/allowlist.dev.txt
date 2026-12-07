@@ -1,0 +1,12 @@
+# Dev profile: the Azure Firewall application-rule hosts of 09 section 10 G32 item 3 (HTTPS 443), in Squid dstdomain syntax
+# (a leading dot also matches the bare domain). T42 keeps this list equal to deploy/infra/inventory.json with a parity test.
+github.com
+api.github.com
+codeload.github.com
+.githubusercontent.com
+login.microsoftonline.com
+graph.microsoft.com
+.ods.opinsights.azure.com
+.oms.opinsights.azure.com
+.monitoring.azure.com
+.handler.control.monitoring.azure.com

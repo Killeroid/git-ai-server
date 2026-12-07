@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  actor Dev as Developer
+  participant CLI as git-ai CLI
+  participant API as api
+  participant WEB as web (/device)
+  participant IDP as Org's IdP (or email code)
+  Dev->>CLI: git-ai login
+  CLI->>API: POST /worker/oauth/device/code
+  API-->>CLI: device_code, user_code, verification_uri
+  CLI-->>Dev: open /device, enter user_code
+  Dev->>WEB: open /device
+  WEB->>API: POST /auth/discover (email)
+  API-->>WEB: methods for the person's org (D64)
+  WEB->>IDP: OIDC sign-in, or email code
+  IDP-->>WEB: id_token (email) / code verified
+  Dev->>WEB: enter user_code
+  WEB->>API: approve(user_code, person)
+  Note over API: a person awaiting join approval may log in the CLI,<br/>their uploads are held until approval (D64)
+  loop poll every interval
+    CLI->>API: POST /worker/oauth/token (device_code)
+    API-->>CLI: authorization_pending / tokens
+  end
+  Note over CLI: stores access + refresh token,<br/>refreshes automatically near expiry

@@ -1,0 +1,64 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "e3431f8a3c0cc776d633be3734f08d99b9ccfa053202aeee39ffafee3f0d67a9",
+      "event_id": 1,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 1,
+        "t": 1730000000,
+        "v": {
+          "0": 3,
+          "2": 15,
+          "3": [
+            "all",
+            "claude::claude-sonnet-4-5"
+          ],
+          "5": [
+            12,
+            12
+          ],
+          "6": [
+            10,
+            10
+          ],
+          "13": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n"
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "committed",
+        "values": {
+          "ai_accepted": [
+            10,
+            10
+          ],
+          "ai_additions": [
+            12,
+            12
+          ],
+          "authorship_note": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n",
+          "git_diff_added_lines": 15,
+          "human_additions": 3,
+          "tool_model_pairs": [
+            "all",
+            "claude::claude-sonnet-4-5"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{{/*
+T43: config.yml of clickhouse-backup (Altinity) for the CronJobs in clickhouse-backup-cronjobs.yaml.
+Rendered only when backup.enabled and backup.credentialsReady are true (see clickhouse-backup-cronjobs.yaml). Backups go to the `backups` Blob container under `clickhouse/` with the workload identity of
+ServiceAccount clickhouse-backup (09 section 3.6, T42). The ClickHouse password is never here: the Jobs read it from a Secret.
+Optional values (each has a default in these templates, none is in values.yaml, which T42 owns): backup.image.{repository,tag},
+backup.azureCli.{repository,tag}, backup.kubectl.{repository,tag}, backup.user, backup.clickhouse.pvc, backup.credentialsReady (default false).
+`backups_to_keep_local: -1` deletes the local copy right after create_remote uploaded it (0 would keep them all). `backups_to_keep_remote: 175` is 7 daily fulls plus 7 days of hourly incrementals.
+The Blob account is the first label of the host of storage.accountUrl.
+*/}}
+{{- if and .Values.backup.enabled .Values.identity.workload (dig "credentialsReady" false .Values.backup) }}
+{{- $account := regexReplaceAll "^https://([^.]+)\\..*$" (required "storage.accountUrl is required for the backup (Azure only)" .Values.storage.accountUrl) "${1}" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-backup-config
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "clickhouse-backup") | nindent 4 }}
+data:
+  config.yml: |
+    general:
+      remote_storage: azblob
+      backups_to_keep_local: -1
+      backups_to_keep_remote: 175
+      log_level: info
+    clickhouse:
+      host: clickhouse-gitai
+      port: 9000
+      username: {{ default "gitai_backup" .Values.backup.user }}
+      data_path: /var/lib/clickhouse
+      skip_tables:
+        - system.*
+        - INFORMATION_SCHEMA.*
+        - information_schema.*
+    azblob:
+      account_name: {{ $account }}
+      container: backups
+      path: clickhouse
+      use_managed_identity: true
+      compression_format: tar
+{{- end }}

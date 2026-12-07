@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  participant Agent as Coding agent
+  participant D as git-ai daemon
+  participant API as api
+  participant PG as PostgreSQL
+  participant CH as ClickHouse
+  participant Q as job queue
+  Agent->>D: checkpoint (files, session)
+  D->>D: git commit → write authorship note
+  par every 3 s, batches of 50
+    D->>API: POST /worker/notes/upload
+    API->>API: write raw batch to Blob raw/ (D52)
+    API->>PG: upsert notes + note_versions,<br/>parse → note_sessions, note_ranges
+    API->>Q: enqueue note_arrived(sha)
+  and
+    D->>API: POST /worker/metrics/upload<br/>(Committed, Checkpoint, TokenUsage, SessionEvent)
+    API->>API: write raw batch to Blob raw/ (D52)
+    API->>API: decode, apply prompt exclusion (D25)
+    API->>CH: insert raw + typed facts
+  end
+  Q->>PG: update tracking status,<br/>wake parked jobs waiting on note:sha

@@ -1,0 +1,114 @@
+# Validates the Terraform definition of the Azure infrastructure (T46; 09 section 10 G32, G38 item 8, G41, G45).
+# Pull requests need no Azure credentials: fmt, init without a backend, validate, tflint and the static parity tests.
+# The manual run (workflow_dispatch) plans staging with OIDC credentials and compares the plan with inventory.json.
+# Owned by T46.
+name: infra-validate-terraform
+
+on:
+  pull_request:
+    paths: ["deploy/infra/**", ".github/workflows/infra-validate-terraform.yml"]
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: "Run terraform plan for staging and compare it with inventory.json (needs the AZURE_* secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TERRAFORM_VERSION: 1.9.8
+  TFLINT_VERSION: 0.54.0
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy/infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Install terraform and tflint (pinned, checksum verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+          grep " terraform_${TERRAFORM_VERSION}_linux_amd64.zip\$" "terraform_${TERRAFORM_VERSION}_SHA256SUMS" | sha256sum -c -
+          unzip -o "terraform_${TERRAFORM_VERSION}_linux_amd64.zip" terraform
+          sudo install terraform /usr/local/bin/terraform
+          curl -fsSLO "https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          curl -fsSLO "https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/checksums.txt"
+          grep " tflint_linux_amd64.zip\$" checksums.txt | sha256sum -c -
+          unzip -o tflint_linux_amd64.zip tflint
+          sudo install tflint /usr/local/bin/tflint
+          terraform version
+          tflint --version
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+      - name: terraform init and validate
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init
+          tflint --recursive
+      - name: Parity tests (static)
+        working-directory: .
+        run: uv run --group e2e pytest deploy/infra/tests/test_terraform_parity.py deploy/infra/tests/test_egress_allowlist_parity.py -q
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && inputs.plan
+    runs-on: ubuntu-24.04
+    # The Azure federated credential's subject must be restricted to this environment (repo:<org>/<repo>:environment:staging).
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write # the OIDC login
+    defaults:
+      run:
+        working-directory: deploy/infra/terraform
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_postgres_admin_password: ${{ secrets.GITAI_PG_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Install terraform (pinned, checksum verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+          grep " terraform_${TERRAFORM_VERSION}_linux_amd64.zip\$" "terraform_${TERRAFORM_VERSION}_SHA256SUMS" | sha256sum -c -
+          unzip -o "terraform_${TERRAFORM_VERSION}_linux_amd64.zip" terraform
+          sudo install terraform /usr/local/bin/terraform
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: terraform plan (staging)
+        run: |
+          set -euo pipefail
+          terraform init -backend-config=backend/staging.hcl
+          terraform plan -var-file=envs/staging.tfvars -out=plan.out
+          terraform show -json plan.out > plan.json
+      - name: Plan matches inventory
+        working-directory: .
+        env:
+          TF_PLAN_JSON: ${{ github.workspace }}/deploy/infra/terraform/plan.json
+        run: uv run --group e2e pytest deploy/infra/tests/test_terraform_parity.py -q

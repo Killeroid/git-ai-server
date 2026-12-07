@@ -1,0 +1,423 @@
+# Dev and test stack (owned by T02; 09 section 10 A6, F3, G33, G35, G38, G39).
+#   task stack:stores | task stack:up | task stack:test | task stack:down
+# Env file: ${GITAI_ENV_FILE:-.env}; the Taskfile passes --env-file, and each env file sets GITAI_ENV_FILE to its own name.
+# Project name: `gitai`; the Taskfile passes `-p gitai-<STACK_ID>` and the GITAI_PORT_* host ports when STACK_ID is set
+# (deploy/compose/scripts/stack.sh). Unset, everything below is unchanged.
+name: gitai
+
+x-env-file: &env-file
+  env_file:
+    - path: ${GITAI_ENV_FILE:-.env}
+      required: true
+
+# App services only reach the outside world through egress-proxy; NO_PROXY lists every compose service and the public name.
+x-proxy-env: &proxy-env
+  NODE_USE_ENV_PROXY: "1" # Node's built-in fetch ignores the proxy variables without it (09 section 10.8 TS12)
+  HTTPS_PROXY: http://egress-proxy:3128
+  HTTP_PROXY: http://egress-proxy:3128
+  NO_PROXY: localhost,127.0.0.1,gitai.localtest.me,postgres,clickhouse,azurite,blob-init,migrate,api,worker,caddy,web,otel-collector,cube,mock-github,mock-entra,mailpit,egress-proxy,waf,e2e-runner
+  https_proxy: http://egress-proxy:3128
+  http_proxy: http://egress-proxy:3128
+  no_proxy: localhost,127.0.0.1,gitai.localtest.me,postgres,clickhouse,azurite,blob-init,migrate,api,worker,caddy,web,otel-collector,cube,mock-github,mock-entra,mailpit,egress-proxy,waf,e2e-runner
+
+# T43: the scratch api and its migrate run against clickhouse-drill (a name NO_PROXY must list, or the request goes to the egress proxy).
+x-drill-env: &drill-env
+  <<: *proxy-env
+  CLICKHOUSE_URL: http://clickhouse-drill:8123
+  NO_PROXY: localhost,127.0.0.1,gitai.localtest.me,postgres,clickhouse,clickhouse-drill,azurite,blob-init,migrate,migrate-drill,api,api-drill,worker,caddy,web,otel-collector,cube,mock-github,mock-entra,mailpit,egress-proxy,waf,e2e-runner
+  no_proxy: localhost,127.0.0.1,gitai.localtest.me,postgres,clickhouse,clickhouse-drill,azurite,blob-init,migrate,migrate-drill,api,api-drill,worker,caddy,web,otel-collector,cube,mock-github,mock-entra,mailpit,egress-proxy,waf,e2e-runner
+
+x-app: &app
+  <<: *env-file
+  environment:
+    <<: *proxy-env
+  networks: [gitai-internal]
+
+x-app-volumes: &app-volumes
+  - ./certs:/certs:ro
+  - ../../tests/fixtures:/fixtures:ro
+
+x-app-build: &app-build
+  context: ../..
+  dockerfile: server/Dockerfile
+
+x-after-migrate: &after-migrate
+  migrate:
+    condition: service_completed_successfully
+
+networks:
+  # No outbound route: the only way out is egress-proxy (09 section 10 G38 item 2).
+  gitai-internal:
+    internal: true
+  default: {}
+
+volumes:
+  pgdata:
+  chdata:
+  azurite:
+  mirrors:
+  remotes:
+  egress-log: # Squid's access.log, read by the no-real-egress guard (09 section 10 G38 item 4)
+
+services:
+  # ---- stores -----------------------------------------------------------------------------
+  postgres:
+    profiles: [stores]
+    image: postgres:16
+    environment:
+      POSTGRES_USER: gitai
+      POSTGRES_PASSWORD: gitai
+      POSTGRES_DB: gitai
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["${GITAI_PORT_PG:-5432}:5432"]
+    networks: [gitai-internal, default]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitai -d gitai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  clickhouse:
+    profiles: [stores]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: gitai
+      CLICKHOUSE_PASSWORD: gitai
+      CLICKHOUSE_DB: gitai
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1" # T04 creates roles (the quarantine admin role, D34)
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    volumes: [chdata:/var/lib/clickhouse]
+    ports: ["${GITAI_PORT_CH:-8123}:8123"]
+    networks: [gitai-internal, default]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  azurite:
+    profiles: [stores]
+    image: mcr.microsoft.com/azure-storage/azurite:3.34.0
+    command: azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --loose --skipApiVersionCheck --location /data # without --location the azurite:/data volume is never written (09 G43 item 5)
+    volumes: [azurite:/data]
+    ports: ["${GITAI_PORT_BLOB:-10000}:10000"]
+    networks: [gitai-internal, default]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 10000"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  blob-init:
+    profiles: [stores]
+    image: mcr.microsoft.com/azure-cli:2.67.0
+    <<: *env-file
+    networks: [gitai-internal]
+    restart: "no"
+    depends_on:
+      azurite:
+        condition: service_healthy
+    # `az storage container create` is idempotent; the containers are the five of 09 section 3.6 and G27.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        for c in "$$BLOB_CONTAINER_RAW" "$$BLOB_CONTAINER_CAS" "$$BLOB_CONTAINER_BACKUPS" "$$BLOB_CONTAINER_CACHE" "$$BLOB_CONTAINER_DOWNLOADS"; do
+          az storage container create --name "$$c" --connection-string "$$BLOB_CONNECTION_STRING" -o none
+        done
+
+  # ---- app ---------------------------------------------------------------------------------
+  migrate:
+    profiles: [app]
+    <<: *app
+    build:
+      <<: *app-build
+      target: api
+    command: ["node", "server/packages/api/dist/main.js", "migrate"]
+    restart: "no"
+    volumes: *app-volumes
+    depends_on:
+      postgres: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+      blob-init: {condition: service_completed_successfully}
+
+  api:
+    profiles: [app]
+    <<: *app
+    build:
+      <<: *app-build
+      target: api
+    command: ["node", "server/packages/api/dist/main.js", "serve"]
+    environment:
+      <<: *proxy-env
+      CLICKHOUSE_USER: gitai_api # least privilege: gitai.* only, no otel_quarantine (OTL-010, CHU1)
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_API_PASSWORD:-}
+    volumes: *app-volumes
+    depends_on: *after-migrate
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    profiles: [app]
+    <<: *app
+    build:
+      <<: *app-build
+      target: worker
+    command: ["node", "server/packages/worker/dist/main.js"]
+    environment:
+      <<: *proxy-env
+      CLICKHOUSE_USER: gitai_worker # gitai.* plus the quarantine admin role (OTL-010, CHU1)
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_WORKER_PASSWORD:-}
+    volumes:
+      - ./certs:/certs:ro
+      - ../../tests/fixtures:/fixtures:ro
+      - mirrors:/var/lib/gitai/mirrors
+      - remotes:/remotes
+    depends_on: *after-migrate
+
+  caddy:
+    profiles: [app]
+    image: caddy:2.8
+    <<: *env-file
+    ports: ["${GITAI_PORT_HTTPS:-443}:443"] # 80 is not published: plain HTTP is never served on the public name (NFR-012)
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+    networks:
+      gitai-internal:
+        aliases: [gitai.localtest.me]
+      default: {}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --no-check-certificate https://127.0.0.1/ -O /dev/null -S 2>&1 | grep -q HTTP/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    profiles: [app]
+    image: axllent/mailpit:v1.21.8
+    # Not published (internal-only network): the host reaches the UI and API on 127.0.0.1:8025 through host-ports (09 G44 item 2).
+    networks: [gitai-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8025/api/v1/info"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Host ports for services that live only on gitai-internal (09 G44 item 2): an internal network cannot publish ports, so this
+  # service sits on both networks and forwards. No profile, so it runs in every stack. It makes no outbound connections.
+  # A target that is not running (cube without its profile) just refuses the connection.
+  host-ports:
+    image: alpine/socat:1.8.0.1
+    entrypoint: [sh]
+    command:
+      - -c
+      - |
+        socat TCP-LISTEN:8025,fork,reuseaddr TCP:mailpit:8025 &
+        exec socat TCP-LISTEN:15432,fork,reuseaddr TCP:cube:15432
+    ports:
+      - "127.0.0.1:${GITAI_PORT_MAILPIT:-8025}:8025" # Mailpit UI and API
+      - "127.0.0.1:${GITAI_PORT_CUBE:-15432}:15432" # Cube SQL API (09 G40 item 7)
+    networks: [gitai-internal, default]
+    healthcheck:
+      test: ["CMD-SHELL", "pidof socat >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  egress-proxy:
+    profiles: [app]
+    image: ubuntu/squid:6.6-24.04_beta
+    volumes:
+      - ./egress/squid.conf:/etc/squid/squid.conf:ro
+      - ./egress/allowlist.${EGRESS_PROFILE:-test}.txt:/etc/squid/allowlist.txt:ro
+      - egress-log:/var/log/squid
+    networks: [gitai-internal, default]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/3128'"] # the image has no nc
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---- optional services (their files belong to later tasks; the Taskfile enables the profile once they exist) -----
+  web:
+    profiles: [web]
+    <<: *app
+    build:
+      context: ../../web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_DEV_AUTH: ${NEXT_PUBLIC_DEV_AUTH:-1}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  otel-collector:
+    profiles: [otel]
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    <<: *env-file
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/auth-${OTEL_AUTHENTICATOR:-proxy}.yaml
+    environment:
+      <<: *proxy-env
+      SSL_CERT_FILE: /certs/rootCA.pem
+      CLICKHOUSE_USER: gitai_collector # write-only: INSERT on gitai_landing and otel_quarantine (OTL-010, CHU1)
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_COLLECTOR_PASSWORD:-}
+    volumes:
+      - ../otel-collector:/etc/otelcol:ro
+      - ./certs:/certs:ro
+    networks: [gitai-internal]
+    depends_on:
+      clickhouse: {condition: service_healthy}
+      api: {condition: service_healthy} # oidc mode fetches discovery and JWKS at startup (09 section 10 F3)
+    # No healthcheck: the contrib image is scratch-based (no shell, wget or curl). Health is on :13133 for probes from outside.
+
+  cube:
+    profiles: [cube]
+    image: cubejs/cube:v1.3.0
+    <<: *app
+    environment:
+      <<: *proxy-env
+      CUBEJS_PG_SQL_PORT: "15432" # SQL API for BI tools (09 section 10 G40 item 7)
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory # production mode defaults to Cube Store, which the stack does not run (T49)
+    volumes: [../cube:/cube/conf]
+    depends_on:
+      clickhouse: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] # no wget or curl in the image
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---- test stack ----------------------------------------------------------------------------
+  mock-github:
+    profiles: [test]
+    <<: *app
+    build: ../../tests/mock-github
+    volumes: [../../tests/fixtures:/fixtures:ro]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/_mock/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mock-entra:
+    profiles: [test]
+    <<: *app
+    build: ../../tests/mock-entra
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/_mock/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ---- T43 restore drill (profile `drill`, task test:e2e:drill; deploy/backup/restore-drill.sh local): a scratch ClickHouse, its schema, and an api that writes to it.
+  # The scratch api shares Postgres and Azurite with the live one but never touches the live ClickHouse (the drill refuses equal URLs).
+  clickhouse-drill:
+    profiles: [drill]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: gitai
+      CLICKHOUSE_PASSWORD: gitai
+      CLICKHOUSE_DB: gitai
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    mem_limit: 1536m
+    networks: [gitai-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate-drill:
+    profiles: [drill]
+    <<: *app
+    build:
+      <<: *app-build
+      target: api
+    command: ["node", "server/packages/api/dist/main.js", "migrate"]
+    restart: "no"
+    environment:
+      <<: *drill-env
+    volumes: *app-volumes
+    depends_on:
+      migrate: {condition: service_completed_successfully, required: false} # not in the profile of `compose run e2e-runner`
+      clickhouse-drill: {condition: service_healthy}
+
+  api-drill:
+    profiles: [drill]
+    <<: *app
+    build:
+      <<: *app-build
+      target: api
+    command: ["node", "server/packages/api/dist/main.js", "serve"]
+    environment:
+      <<: *drill-env
+      CLICKHOUSE_USER: gitai_api
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_API_PASSWORD:-}
+    volumes: *app-volumes
+    depends_on:
+      migrate-drill: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  e2e-runner:
+    profiles: [test] # started only with `docker compose run`
+    <<: *env-file
+    build:
+      context: ../..
+      dockerfile: tests/e2e/Dockerfile
+    working_dir: /work
+    environment:
+      <<: *proxy-env
+      UV_PROJECT_ENVIRONMENT: /opt/venv # the host .venv is a symlink that does not exist in the container
+      E2E_CLIENT_GITAI_BIN: ${E2E_CLIENT_GITAI_BIN:-} # a path under /work (09 section 10 G21)
+    volumes:
+      - ./certs:/certs:ro
+      - ../../tests/fixtures:/fixtures:ro
+      - ../..:/work
+      - remotes:/remotes
+      - mirrors:/var/lib/gitai/mirrors:ro # T23: the e2e test reads the worker's mirrors
+      - egress-log:/egress-log:ro
+    networks: [gitai-internal]
+
+  # ---- optional WAF check (task test:e2e:waf) ---------------------------------------------------
+  waf:
+    profiles: [waf]
+    image: owasp/modsecurity-crs:4.8.0-nginx-202411071011 # see deploy/versions.md: 4.8.0-nginx has only dated tags
+    environment:
+      BACKEND: https://caddy:443
+      PROXY_SSL: "on"
+      PROXY_SSL_CERT: /certs/gitai.localtest.me.pem # the image loads a client certificate for the backend hop
+      PROXY_SSL_CERT_KEY: /certs/gitai.localtest.me-key.pem
+      SERVER_NAME: gitai.localtest.me
+      SSL_PORT: "8443"
+      SSL_CERT: /certs/gitai.localtest.me.pem
+      SSL_CERT_KEY: /certs/gitai.localtest.me-key.pem
+      PARANOIA: "1"
+      ANOMALY_INBOUND: "5" # T42's WAF policy sets the threshold; keep equal
+      ANOMALY_OUTBOUND: "4"
+    volumes:
+      - ./certs:/certs:ro
+      - ./waf/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+    ports: ["${GITAI_PORT_WAF:-8443}:8443"]
+    networks: [gitai-internal, default] # reached in the network as https://waf:8443 (SAN "waf"); caddy keeps the public alias alone
+    depends_on: [caddy]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -ks -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/healthz | grep -q 200"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

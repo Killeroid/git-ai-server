@@ -1,0 +1,14 @@
+[
+  {
+    "method": "POST",
+    "path": "/login/oauth/access_token",
+    "status": 200,
+    "body": { "access_token": "gho_mock_t27_user_token", "token_type": "bearer", "scope": "" }
+  },
+  {
+    "method": "GET",
+    "path": "/user",
+    "status": 200,
+    "body": { "id": 77, "login": "dave-gh", "type": "User" }
+  }
+]

@@ -1,0 +1,189 @@
+# CI (owned by T01; OPS-003). Every job calls a Taskfile target, so a developer reproduces CI locally.
+#
+# Branch protection on `main` must require these six jobs (OPS-003: results gate the merge):
+#   lint, unit, integration, e2e, docs, secrets
+# Setting branch protection is a repo-admin action, not part of this file.
+#
+# `integration` and `e2e` are skipped until T02 (compose) and T09 (e2e harness) add their files.
+# A change only to docs (`docs/`, `*.md`) or the orchestrator (`orchestrator/`) runs `docs` and
+# `secrets` only; `lint`, `unit`, `integration` and `e2e` then show as skipped (09 §10 G48).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    # Does this change touch code? When it can't tell (a new branch, a force-push), it says yes.
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if files="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null)" && [ -n "$files" ]; then
+            code="$(grep -qvE '^(docs|orchestrator)/|\.md$' <<<"$files" && echo true || echo false)"
+          else
+            code=true
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - uses: arduino/setup-task@v3.0.0
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Detect web app
+        id: web
+        run: echo "present=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.web.outputs.present == 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.web.outputs.present == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - if: steps.web.outputs.present == 'true'
+        run: pnpm -C web install --frozen-lockfile
+      - run: task fmt lint
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - uses: arduino/setup-task@v3.0.0
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Detect web app
+        id: web
+        run: echo "present=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.web.outputs.present == 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.web.outputs.present == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - if: steps.web.outputs.present == 'true'
+        run: pnpm -C web install --frozen-lockfile
+      - run: task test:unit
+
+  integration:
+    # hashFiles() works in step conditions only, so the job runs and its steps skip until T02 lands.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        run: echo "run=$([ -f deploy/compose/compose.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - if: steps.gate.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - if: steps.gate.outputs.run == 'true'
+        uses: arduino/setup-task@v3.0.0
+      - if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - if: steps.gate.outputs.run == 'true'
+        run: task test:integration
+      # REC-007: runner_version and runner_timeout are #[ignore]d without the pinned binary.
+      # Build it like server/Dockerfile does (OSS_BUILD=1, same rev), then run them with --ignored.
+      - id: gitai
+        if: steps.gate.outputs.run == 'true'
+        run: echo "rev=$(sed -n 's/^ARG GITAI_REV=//p' server/Dockerfile)" >> "$GITHUB_OUTPUT"
+      - id: gitai-cache
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/git-ai
+          key: git-ai-${{ steps.gitai.outputs.rev }}
+      - if: steps.gate.outputs.run == 'true' && steps.gitai-cache.outputs.cache-hit != 'true'
+        run: >
+          OSS_BUILD=1 cargo install --locked --git https://github.com/git-ai-project/git-ai
+          --rev "${{ steps.gitai.outputs.rev }}" --root "${{ runner.temp }}/git-ai" git-ai
+      - if: steps.gate.outputs.run == 'true'
+        env:
+          GITAI_BIN: ${{ runner.temp }}/git-ai/bin/git-ai
+        run: cargo test --manifest-path server/Cargo.toml -p gitai-compat --test runner -- --ignored
+
+  e2e:
+    # Skips until T09 adds tests/e2e/conftest.py (same reason as above).
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        run: echo "run=$([ -f tests/e2e/conftest.py ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: arduino/setup-task@v3.0.0
+      - if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - if: steps.gate.outputs.run == 'true'
+        run: task certs && task test:e2e
+      - if: failure() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/artifacts/
+          if-no-files-found: ignore
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - run: uv run docs/diagrams/lint.py
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the scan covers history
+      - uses: arduino/setup-task@v3.0.0
+      - run: task secrets:scan

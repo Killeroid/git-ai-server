@@ -1,0 +1,22 @@
+{
+  "title": "Refactor the parser",
+  "data": {
+    "prompts": {
+      "abc123def4567890": {
+        "agent_id": { "tool": "claude", "id": "sess-1", "model": "claude-sonnet-4-5" },
+        "human_author": null,
+        "total_additions": 12,
+        "total_deletions": 3,
+        "accepted_lines": 10,
+        "overriden_lines": 2
+      }
+    },
+    "files": {
+      "src/parser.rs": {
+        "annotations": { "abc123def4567890": [[1, 5], 10] },
+        "diff": "@@ -1 +1,5 @@\n+fn parse() {}\n",
+        "base_content": "fn old() {}\n"
+      }
+    }
+  }
+}

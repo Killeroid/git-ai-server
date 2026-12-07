@@ -1,0 +1,59 @@
+flowchart LR
+  subgraph SRC["Sources"]
+    MU["/worker/metrics/upload"]
+    BL[("Blob raw/<br/>(every batch, D52)")]
+    LU["/worker/logs/upload"]
+    OT["OTel Collector"]
+    WK["worker jobs"]
+    PGs[("PostgreSQL<br/>people, teams, repos, PRs, reviews,<br/>checks, deployments, repo_commits")]
+  end
+  subgraph CHs["ClickHouse"]
+    RAW["gitai_events_raw"]
+    FC["fact_committed / fact_rewrite_committed"]
+    FK["fact_checkpoint"]
+    FT["fact_token_usage<br/>(ReplacingMergeTree)"]
+    FS["fact_session_events<br/>(transcripts)"]
+    OL["otel_logs / otel_metrics_* / otel_traces"]
+    QZ["otel_quarantine.*<br/>(tools not onboarded, unfiltered,<br/>admin-only, D34)"]
+    FO["fact_edit_decisions, fact_cc_cost,<br/>fact_active_time, fact_cc_api_errors"]
+    FP["fact_pr_snapshot / fact_pr_final"]
+    FA["fact_landed_attribution<br/>(source of % AI, D37)"]
+    PC["repo_commits, note_sessions,<br/>note_ranges (copies, D46)"]
+    FF["fact_foundry_cost (P2)"]
+    FG["fact_pr, fact_pr_review, fact_pr_review_comment,<br/>fact_check_run, fact_push, fact_deployment"]
+    FL["fact_line_birth / fact_line_death (P2)"]
+    CL["cli_logs"]
+    DIC["dictionaries<br/>person, team, repo"]
+  end
+  CUBE["Cube<br/>public_v1_* + internal cubes"]
+  MU -- "api decoder" --> RAW
+  MU -- "api decoder" --> FC
+  MU -- "api decoder" --> FK
+  MU -- "api decoder" --> FT
+  MU -- "api decoder + exclusion (D25)" --> FS
+  LU --> CL
+  MU -- "before ack" --> BL
+  BL -. "replay after restore" .-> RAW
+  OT -- "onboarded: allow-list" --> OL
+  OT -- "not onboarded" --> QZ
+  QZ -- "otel_quarantine_replay<br/>(allow-list applied)" --> OL
+  OL -- "materialized views" --> FO
+  WK --> FP
+  WK -- "attribution_fact" --> FA
+  PGs -- "facts_sync (D46)" --> PC
+  AZC["Azure Cost Management<br/>export (P2, F17)"] --> FF
+  WK --> FL
+  PGs -- "facts_sync (D32)" --> FG
+  FG --> CUBE
+  PGs -- "refresh 5 min" --> DIC
+  FC --> CUBE
+  FK --> CUBE
+  FT --> CUBE
+  FS --> CUBE
+  FO --> CUBE
+  FP --> CUBE
+  FA --> CUBE
+  PC --> CUBE
+  FF --> CUBE
+  FL --> CUBE
+  DIC --> CUBE

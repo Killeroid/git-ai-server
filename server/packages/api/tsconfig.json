@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@gitai/core": ["../core/src/index.ts"],
+      "@gitai/compat": ["../compat/src/index.ts"],
+      "@gitai/gitops": ["../gitops/src/index.ts"]
+    }
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

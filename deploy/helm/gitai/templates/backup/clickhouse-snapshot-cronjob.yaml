@@ -1,0 +1,102 @@
+{{/*
+T43: a VolumeSnapshot of the ClickHouse claim every 6 hours (ch-YYYYMMDD-HH), the newest 8 kept (2 days), class csi-azuredisk-vsc (T42).
+Only snapshots this Job made (label app=clickhouse-snapshot) are ever deleted. Its ServiceAccount may touch volumesnapshots in this
+namespace and nothing else; it has no Azure identity. Image alpine/k8s (alpine with kubectl and a shell; the repository and tag are values). The Job waits for readyToUse, so a snapshot that cannot be taken fails the Job.
+*/}}
+{{- if and .Values.backup.enabled .Values.identity.workload (dig "credentialsReady" false .Values.backup) }}
+{{- $b := .Values.backup }}
+{{- $registry := required "image.registry is required" .Values.image.registry }}
+{{- $kubectl := printf "%s/%s:%s" $registry (default "alpine/k8s" (dig "kubectl" "repository" "" $b)) (default "1.31.4" (dig "kubectl" "tag" "" $b)) }}
+{{- $pvc := default "data-clickhouse-chi-gitai-main-0-0-0" (dig "clickhouse" "pvc" "" $b) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: clickhouse-snapshot
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "clickhouse-snapshot") | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: clickhouse-snapshot
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [snapshot.storage.k8s.io]
+    resources: [volumesnapshots]
+    verbs: [get, list, watch, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: clickhouse-snapshot
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: clickhouse-snapshot
+subjects:
+  - { kind: ServiceAccount, name: clickhouse-snapshot, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: clickhouse-snapshot
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "clickhouse-snapshot") | nindent 4 }}
+spec:
+  schedule: "0 */6 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "gitai.labels" (dict "ctx" . "name" "clickhouse-snapshot") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: clickhouse-snapshot
+          automountServiceAccountToken: true   # the one pod of T43 that calls the Kubernetes API
+          containers:
+            - name: snapshot
+              image: {{ $kubectl }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: [/bin/sh, -c]
+              args:
+                - |
+                  set -eu
+                  ns={{ .Release.Namespace }}
+                  name="ch-$(date -u +%Y%m%d-%H)"
+                  if ! kubectl -n "$ns" get volumesnapshot "$name" >/dev/null 2>&1; then
+                    kubectl -n "$ns" create -f - <<MANIFEST
+                  apiVersion: snapshot.storage.k8s.io/v1
+                  kind: VolumeSnapshot
+                  metadata:
+                    name: $name
+                    labels:
+                      app: clickhouse-snapshot
+                  spec:
+                    volumeSnapshotClassName: csi-azuredisk-vsc
+                    source:
+                      persistentVolumeClaimName: {{ $pvc }}
+                  MANIFEST
+                  fi
+                  kubectl -n "$ns" wait --for=jsonpath='{.status.readyToUse}'=true "volumesnapshot/$name" --timeout=20m
+                  kubectl -n "$ns" get volumesnapshot -l app=clickhouse-snapshot -o name | sort -r | tail -n +9 | xargs -r kubectl -n "$ns" delete
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              securityContext:
+                {{- include "gitai.securityContext" . | nindent 16 }}
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1001
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: tmp, emptyDir: {} }
+{{- end }}

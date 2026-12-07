@@ -1,0 +1,83 @@
+# Owned by T39. M32 Foundry spend (Phase 2, F17: `fact_foundry_cost` stays empty until then) and M33 cost per landed AI
+# line = (seat cost + Foundry spend of developer-tool use) / landed AI lines (M02) of the same team and month, NULL when
+# M02 is 0. Team level only: no person dimension. One row per org, month, reported team and currency; the landed lines of
+# the team and month sit on every currency row, so group by `currency` (products in different currencies are never added
+# together) and by a team dimension (a person in several teams counts their lines in each, as `Commits` does).
+# Foundry rows carry a team only when mapped (P2); a mapped team below min_team_size counts only in the org total.
+# `has_foundry` lets queryRewrite return no rows (not 0) for a query that asks only for M32 while no Foundry row exists.
+cubes:
+  - name: Spend
+    title: Spend
+    sql: |
+      SELECT c.org_id AS org_id, c.month AS month, c.currency AS currency, c.effective_team_id AS effective_team_id,
+             c.effective_team_name AS effective_team_name, c.dev_cost AS dev_cost, c.foundry_cost AS foundry_cost,
+             c.has_foundry AS has_foundry, ifNull(l.lines, 0) AS lines, 1 AS first_team_row
+      FROM (
+        SELECT org_id, month, currency, effective_team_id, effective_team_name,
+               sumIf(cost, is_dev = 1) AS dev_cost, sumIf(cost, kind = 'foundry') AS foundry_cost,
+               toUInt8(countIf(kind = 'foundry') > 0) AS has_foundry
+        FROM (
+          SELECT s.org_id AS org_id, s.month AS month, s.currency AS currency, t.effective_team_id AS effective_team_id,
+                 t.effective_team_name AS effective_team_name, 'seat' AS kind, toUInt8(1) AS is_dev, toFloat64(s.cost) AS cost
+          FROM (SELECT org_id, month, person_id, team_id, cost, currency FROM fact_seat_cost FINAL) AS s
+          LEFT JOIN v_effective_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+            ON t.org_id = s.org_id AND t.person_id = s.person_id AND t.team_id = s.team_id
+          UNION ALL
+          SELECT f.org_id, toStartOfMonth(f.usage_date), f.currency,
+                 if(dictGetOrDefault('gitai.dict_team', 'member_count', (f.org_id, ifNull(f.team_id, toUUID('00000000-0000-0000-0000-000000000000'))), toUInt32(0))
+                      >= toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")}), f.team_id, CAST(NULL AS Nullable(UUID))),
+                 if(dictGetOrDefault('gitai.dict_team', 'member_count', (f.org_id, ifNull(f.team_id, toUUID('00000000-0000-0000-0000-000000000000'))), toUInt32(0))
+                      >= toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")}),
+                    dictGetOrNull('gitai.dict_team', 'name', (f.org_id, ifNull(f.team_id, toUUID('00000000-0000-0000-0000-000000000000')))),
+                    CAST(NULL AS Nullable(String))),
+                 'foundry', f.is_developer_tool, toFloat64(f.cost)
+          FROM fact_foundry_cost AS f FINAL
+        )
+        GROUP BY org_id, month, currency, effective_team_id, effective_team_name
+      ) AS c
+      LEFT JOIN (
+        SELECT a.org_id AS l_org, toStartOfMonth(a.landed_at) AS l_month, t.effective_team_id AS l_team, sum(a.lines) AS lines
+        FROM (SELECT org_id, landed_at, author_person_id, lines FROM fact_landed_attribution FINAL
+              WHERE origin_kind = 'ai' AND commit_class IN ('tracked', 'bot')) AS a
+        INNER JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+          ON t.org_id = a.org_id AND t.person_id = a.author_person_id
+        GROUP BY a.org_id, l_month, l_team
+      ) AS l ON l.l_org = c.org_id AND l.l_month = c.month AND l.l_team = c.effective_team_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: has_foundry
+        sql: has_foundry
+        type: number
+        public: false
+      - name: month
+        sql: "toDateTime(month, 'UTC')"
+        type: time
+      - name: currency
+        sql: currency
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+    measures:
+      - name: foundry_cost
+        title: Foundry spend
+        sql: foundry_cost
+        type: sum
+        meta:
+          metric_id: M32
+      - name: cost_per_landed_ai_line
+        title: Cost per landed AI line
+        sql: "sum(dev_cost) / nullIf(sum(lines), 0)"
+        type: number
+        meta:
+          metric_id: M33

@@ -1,0 +1,117 @@
+# Owned by T35. The cube `git-ai analyze sessions pull` reads (05 section 8). One row per git-ai session.
+cubes:
+  - name: public_v1_sessions
+    title: Sessions (CLI)
+    sql: |
+      SELECT s.org_id AS org_id, s.session_id AS session_id, ifNull(toString(s.person_id), '') AS user_id, s.agent AS agent,
+             s.repo_url AS repo_url, s.parent_session_id AS parent_session_id,
+             s.start_time AS session_start_time, s.end_time AS session_end_time,
+             toUInt64(ifNull(ch.cnt, 0)) AS child_session_count,
+             c.generated AS generated, c.deleted AS deleted, c.generated_sloc AS generated_sloc, c.checkpoints AS checkpoints,
+             e.events AS events, a.seconds AS active_seconds,
+             l.committed_lines AS committed_lines, l.merged_lines AS merged_lines,
+             l.production_lines AS production_lines, l.pr_opened_lines AS pr_opened_lines
+      FROM v_sessions AS s
+      LEFT JOIN (SELECT org_id, parent_session_id AS session_id, count() AS cnt FROM v_sessions
+                 WHERE parent_session_id != '' GROUP BY org_id, parent_session_id) AS ch
+        ON ch.org_id = s.org_id AND ch.session_id = s.session_id
+      LEFT JOIN (SELECT org_id, session_id,
+                        sumIf(lines_added, kind = 'ai_agent') AS generated, sumIf(lines_deleted, kind = 'ai_agent') AS deleted,
+                        sumIf(lines_added_sloc, kind = 'ai_agent') AS generated_sloc, uniqExact(checkpoint_ts) AS checkpoints
+                 FROM fact_checkpoint FINAL GROUP BY org_id, session_id) AS c
+        ON c.org_id = s.org_id AND c.session_id = s.session_id
+      LEFT JOIN (SELECT org_id, session_id, count() AS events FROM fact_session_events FINAL GROUP BY org_id, session_id) AS e
+        ON e.org_id = s.org_id AND e.session_id = s.session_id
+      LEFT JOIN (SELECT org_id, session_id AS external_session_id, sum(seconds) AS seconds FROM fact_active_time FINAL
+                 GROUP BY org_id, session_id) AS a
+        ON a.org_id = s.org_id AND a.external_session_id = s.external_session_id AND s.external_session_id != ''
+      LEFT JOIN v_session_lines AS l ON l.org_id = s.org_id AND l.session_id = s.session_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: session_id
+        sql: session_id
+        type: string
+        primary_key: true
+        public: true
+      - name: user_id
+        sql: user_id
+        type: string
+        meta:
+          person_level: true
+      - name: agent
+        sql: agent
+        type: string
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: parent_session_id
+        sql: parent_session_id
+        type: string
+      - name: child_session_count
+        sql: child_session_count
+        type: number
+      - name: session_start_time
+        sql: session_start_time
+        type: time
+      - name: session_end_time
+        sql: session_end_time
+        type: time
+    measures:
+      - name: total_generated_lines
+        sql: sum(ifNull(generated, 0))
+        type: number
+        meta:
+          metric_id: M11
+      - name: total_deleted_lines
+        sql: sum(ifNull(deleted, 0))
+        type: number
+        meta:
+          metric_id: compat
+      - name: net_generated_lines
+        sql: sum(ifNull(generated, 0)) - sum(ifNull(deleted, 0))
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_generated_sloc
+        sql: sum(ifNull(generated_sloc, 0))
+        type: number
+        meta:
+          metric_id: M11
+      - name: total_committed_lines
+        sql: sum(ifNull(committed_lines, 0))
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_pr_opened_lines
+        sql: sum(ifNull(pr_opened_lines, 0))
+        type: number
+        meta:
+          metric_id: M14
+      - name: total_merged_lines
+        sql: sum(ifNull(merged_lines, 0))
+        type: number
+        meta:
+          metric_id: M02
+      - name: total_production_lines
+        sql: sum(ifNull(production_lines, 0))
+        type: number
+        meta:
+          metric_id: M27
+      - name: total_checkpoints
+        sql: sum(ifNull(checkpoints, 0))
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_events
+        sql: sum(ifNull(events, 0))
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_usage_minutes
+        sql: sum(ifNull(active_seconds, 0)) / 60
+        type: number
+        meta:
+          metric_id: M41

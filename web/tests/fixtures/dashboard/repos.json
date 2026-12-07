@@ -1,0 +1,22 @@
+{
+  "repos": [
+    {
+      "id": "0190d3f2-0000-7000-8000-0000000000c1",
+      "full_name": "acme/alpha",
+      "url": "github.com/acme/alpha",
+      "default_branch": "main",
+      "archived": false,
+      "private": true,
+      "last_fetched_at": "2026-12-05T10:00:00.000Z"
+    },
+    {
+      "id": "0190d3f2-0000-7000-8000-0000000000c2",
+      "full_name": "acme/beta",
+      "url": "github.com/acme/beta",
+      "default_branch": "main",
+      "archived": false,
+      "private": false,
+      "last_fetched_at": null
+    }
+  ]
+}

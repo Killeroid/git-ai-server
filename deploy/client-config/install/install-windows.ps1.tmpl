@@ -1,0 +1,1 @@
+New-Item -ItemType Directory -Force -Path "$HOME\.git-ai" | Out-Null; Set-Content -Path "$HOME\.git-ai\config.json" -Encoding utf8 -Value '{{GIT_AI_CONFIG_JSON_ONELINE}}'; $env:GIT_AI_RELEASE_TAG = '{{PINNED_VERSION}}'; $env:INSTALL_NONCE = '{{NONCE}}'; $env:API_BASE = '{{API_BASE_URL}}'; irm {{API_BASE_URL}}/worker/releases/latest/download/install.ps1 | iex

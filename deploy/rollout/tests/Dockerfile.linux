@@ -1,0 +1,9 @@
+# Test machine for tests/test_linux_install.sh: a bare Ubuntu with the tools a developer box has, and a user `dev`.
+# Built once on a network with internet; the test then runs it on the stack's internal network.
+FROM ubuntu:24.04
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates curl git openssl python3 sudo \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash dev

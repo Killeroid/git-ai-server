@@ -1,0 +1,64 @@
+{
+  "ref": "refs/heads/main",
+  "before": "{{sha:t33_main_before}}",
+  "after": "{{sha:t33_merge}}",
+  "created": false,
+  "deleted": false,
+  "forced": false,
+  "base_ref": null,
+  "compare": "https://github.com/acme/beta/compare/x...y",
+  "commits": [],
+  "head_commit": null,
+  "pusher": {
+    "name": "alice",
+    "email": "alice@acme.example"
+  },
+  "repository": {
+    "id": 1002,
+    "node_id": "R_1002",
+    "name": "beta",
+    "full_name": "acme/beta",
+    "private": true,
+    "owner": {
+      "login": "acme",
+      "id": 900,
+      "node_id": "O_900",
+      "type": "Organization",
+      "site_admin": false,
+      "url": "https://api.github.com/users/acme",
+      "html_url": "https://github.com/acme"
+    },
+    "html_url": "https://github.com/acme/beta",
+    "url": "https://api.github.com/repos/acme/beta",
+    "fork": false,
+    "archived": false,
+    "disabled": false,
+    "default_branch": "main",
+    "created_at": "2026-01-10T09:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z",
+    "pushed_at": "2026-11-20T10:00:00Z"
+  },
+  "organization": {
+    "login": "acme",
+    "id": 900,
+    "node_id": "O_900",
+    "type": "Organization",
+    "site_admin": false,
+    "url": "https://api.github.com/users/acme",
+    "html_url": "https://github.com/acme"
+  },
+  "sender": {
+    "login": "alice",
+    "id": 501,
+    "node_id": "U_501",
+    "type": "User",
+    "site_admin": false,
+    "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+    "html_url": "https://github.com/alice",
+    "url": "https://api.github.com/users/alice"
+  },
+  "installation": {
+    "id": 7001,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNzAwMQ=="
+  }
+}

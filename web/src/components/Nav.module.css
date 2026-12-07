@@ -1,0 +1,15 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.nav a {
+  text-decoration: none;
+  padding-block: 4px;
+}
+
+.nav a:hover {
+  text-decoration: underline;
+}

@@ -1,0 +1,31 @@
+flowchart TD
+  WH["GitHub webhook<br/>(HMAC verified, stored raw)"] --> EV{event}
+  EV -- "installation /<br/>installation_repositories" --> RS["repo_sync<br/>mirror clone"] --> BF["github_backfill<br/>(PRs, reviews, comments,<br/>checks, deployments; 540 days)"]
+  RS --> LS1["landed_scan (backfill)"] --> AF
+  EV -- "push<br/>(any branch)" --> PR0["push_record<br/>(forced, commits, pusher)"]
+  PR0 -- "default branch" --> LS2["landed_scan<br/>(all commits newly reachable, D36)"] --> CLS["classify: tracked / bot / pending /<br/>untracked / merge (D38, D43)"] --> AF["attribution_fact<br/>→ fact_landed_attribution (D37)"]
+  LS2 --> LL["line_lifecycle (P2)"]
+  PR0 -- "tag matching pattern /<br/>production branch" --> PM["production_mark<br/>(release_tag / branch provider, D33)"]
+  PR0 -- "other branch" --> DC["discover commits<br/>(tracking = pending)"]
+  EV -- "pull_request<br/>(every action)" --> PU["pr_upsert + pr_event"]
+  PU -- "opened / reopened /<br/>ready_for_review" --> SN1["pr_snapshot(head)"]
+  PU -- "synchronize" --> SY["reconcile_sync<br/>(ci local sync)"] --> SN2["pr_snapshot(head)"]
+  PU -- "closed, merged" --> RM["reconcile_merge<br/>(ci local merge)"] --> PF1["pr_final<br/>(landed = reconciled result)"]
+  PU -- "closed, not merged" --> PF2["pr_final (landed AI = 0)"]
+  EV -- "pull_request_review" --> RV["review_upsert"]
+  EV -- "pull_request_review_comment /<br/>review_thread" --> RC["review_comment_upsert<br/>→ attribute line via note_ranges"]
+  EV -- "check_suite / check_run /<br/>workflow_run" --> CK["check_upsert"]
+  EV -- "deployment /<br/>deployment_status" --> DP["deployment_upsert"] -- "production env succeeded" --> PM2["production_mark<br/>(github_deployments provider)"]
+  CDAPI["POST /v1/deployments<br/>(api provider)"] --> PM3["production_mark"]
+  EV -- "organization / member" --> ID["identity_sync<br/>(login ↔ person)"]
+  RV --> FX["copy to ClickHouse facts (D32)"]
+  RC --> FX
+  CK --> FX
+  DP --> FX
+  PM --> FX
+  PM2 --> FX
+  PM3 --> FX
+  PF1 --> FX
+  PF2 --> FX
+  AF --> FX
+  CRON["every 15 min"] --> SW["sweep<br/>missed webhooks,<br/>pending → untracked after 24h"]

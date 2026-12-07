@@ -1,0 +1,82 @@
+{{- $driver := .Values.cube.cacheAndQueueDriver }}
+{{- if not (has $driver (list "memory" "cubestore")) }}{{ fail "cube.cacheAndQueueDriver must be memory or cubestore" }}{{ end }}
+{{- if and (eq $driver "memory") (gt (int .Values.cube.replicas) 1) }}{{ fail "cube.replicas above 1 needs cube.cacheAndQueueDriver=cubestore (the memory driver keeps a private queue per replica)" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cube
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "cube") | nindent 4 }}
+spec:
+  replicas: {{ .Values.cube.replicas }}
+  selector:
+    matchLabels: { app: cube }
+  template:
+    metadata:
+      labels:
+        {{- include "gitai.podLabels" (dict "ctx" . "name" "cube") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "gitai.sa" "cube" }}
+      containers:
+        - name: cube
+          image: {{ include "gitai.image" (dict "ctx" . "name" "gitai-cube") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 4000 }
+            {{- if .Values.cube.sqlApi.enabled }}
+            - { name: sql, containerPort: 15432 }
+            {{- end }}
+          env:
+            # Cube reads ClickHouse as the read-only user cube_ro (D46, OTL-010)
+            - { name: CUBEJS_DB_TYPE, value: clickhouse }
+            - { name: CUBEJS_DB_HOST, value: clickhouse-gitai }
+            - { name: CUBEJS_DB_PORT, value: "8123" }
+            - { name: CUBEJS_DB_NAME, value: {{ .Values.clickhouse.database | quote }} }
+            - { name: CUBEJS_DB_USER, value: cube_ro }
+            - name: CUBEJS_DB_PASS
+              valueFrom: { secretKeyRef: { name: gitai-secrets, key: clickhouse-cube-password } }
+            - name: CUBEJS_API_SECRET
+              valueFrom: { secretKeyRef: { name: gitai-secrets, key: cube-api-secret } }
+            - { name: CUBEJS_DEV_MODE, value: "false" }
+            # Production mode defaults to Cube Store and Cube stays not ready without CUBEJS_CUBESTORE_HOST. memory is only valid for one replica.
+            - { name: CUBEJS_CACHE_AND_QUEUE_DRIVER, value: {{ $driver | quote }} }
+            {{- if eq $driver "cubestore" }}
+            - { name: CUBEJS_CUBESTORE_HOST, value: {{ required "cube.cubestore.host is required with cube.cacheAndQueueDriver=cubestore" .Values.cube.cubestore.host | quote }} }
+            - { name: CUBEJS_CUBESTORE_PORT, value: {{ .Values.cube.cubestore.port | quote }} }
+            {{- end }}
+            - { name: CUBEJS_SCHEMA_PATH, value: model }
+            {{- if .Values.cube.sqlApi.enabled }}
+            - { name: CUBEJS_PG_SQL_PORT, value: "15432" }
+            {{- end }}
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+          resources:
+            {{- toYaml .Values.cube.resources | nindent 12 }}
+          securityContext:
+            {{- include "gitai.securityContext" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cube
+spec:
+  selector: { app: cube }
+  ports:
+    - { name: http, port: 4000, targetPort: http }
+{{- if .Values.cube.sqlApi.enabled }}
+---
+# Cube's SQL API (BI tools): an internal load balancer in the VNet, never the gateway or a public IP (09 section 10 G40 item 7, DSH-033).
+# The network security group of subnet aks-nodes limits the sources (Bicep parameter biClientCidrs).
+apiVersion: v1
+kind: Service
+metadata:
+  name: cube-sql
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector: { app: cube }
+  ports:
+    - { name: sql, port: 15432, targetPort: sql }
+{{- end }}

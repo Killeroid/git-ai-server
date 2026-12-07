@@ -1,0 +1,48 @@
+# Owned by T35. Landed lines of commits that reached production (M27).
+cubes:
+  - name: public_v1_production_hunks
+    title: Production lines (CLI)
+    sql: |
+      SELECT a.org_id AS org_id, a.commit_sha AS commit_sha, a.agent AS agent, a.model AS model, a.origin_kind AS origin_kind,
+             a.session_key AS session_key, a.lines AS lines, c.in_production_at AS production_time,
+             dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(a.repo_id), '') AS repo_url
+      FROM fact_landed_attribution AS a FINAL
+      INNER JOIN (SELECT org_id, repo_id, commit_sha, in_production_at FROM repo_commits FINAL
+                  WHERE is_deleted = 0 AND isNotNull(in_production_at)) AS c
+        ON c.org_id = a.org_id AND c.repo_id = a.repo_id AND c.commit_sha = a.commit_sha
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', commit_sha, '|', origin_kind, '|', session_key)"
+        type: string
+        primary_key: true
+        public: false
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: commit_sha
+        sql: commit_sha
+        type: string
+      - name: agent
+        sql: agent
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: production_time
+        sql: production_time
+        type: time
+    measures:
+      - name: ai_lines
+        sql: "sumIf(lines, origin_kind = 'ai')"
+        type: number
+        meta:
+          metric_id: M27
+      - name: lines
+        sql: sum(lines)
+        type: number
+        meta:
+          metric_id: M27

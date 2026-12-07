@@ -1,0 +1,79 @@
+# Owned by T35. Review metrics M21 to M25 (07 section 2.3; capture in the MVP, dashboards in Phase 2). One row per PR
+# (`pr`) and per review comment (`comment`). Comments with target_kind 'untracked' are in neither M24 rate.
+cubes:
+  - name: Reviews
+    title: Reviews
+    sql: |
+      SELECT 'pr' AS src, p.org_id AS org_id, p.repo_id AS repo_id, p.pr_id AS pr_id, p.opened_at AS ts,
+             p.ai_share_landed AS ai_share, toUInt8(0) AS is_reply, '' AS target_kind,
+             if(isNull(p.first_review_at), NULL, dateDiff('second', coalesce(p.ready_for_review_at, p.opened_at), p.first_review_at)) AS first_review_secs,
+             toUInt64(p.review_rounds) AS review_rounds, toUInt64(ifNull(p.landed_lines, 0)) AS landed_lines,
+             toUInt64(ifNull(p.landed_ai_lines, 0)) AS landed_ai_lines, toUInt64(p.additions) + toUInt64(p.deletions) AS changed_lines,
+             toUInt8(isNotNull(p.approved_at)) AS approved, toUInt64(ifNull(c.n, 0)) AS comments_n
+      FROM fact_pr AS p FINAL
+      LEFT JOIN (SELECT org_id, pr_id, count() AS n FROM fact_pr_review_comment FINAL GROUP BY org_id, pr_id) AS c
+        ON c.org_id = p.org_id AND c.pr_id = p.pr_id
+      UNION ALL
+      SELECT 'comment', m.org_id, m.repo_id, m.pr_id, m.created_at, p.ai_share_landed, m.is_reply, m.target_kind, NULL,
+             toUInt64(0), toUInt64(0), toUInt64(0), toUInt64(0), toUInt8(0), toUInt64(0)
+      FROM fact_pr_review_comment AS m FINAL
+      LEFT JOIN (SELECT org_id, pr_id, ai_share_landed FROM fact_pr FINAL) AS p ON p.org_id = m.org_id AND p.pr_id = m.pr_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', toString(pr_id), '|', toString(ts), '|', target_kind)"
+        type: string
+        primary_key: true
+        public: false
+      - name: pr_id
+        sql: toString(pr_id)
+        type: string
+      - name: repo_id
+        sql: toString(repo_id)
+        type: string
+      - name: week
+        sql: ts
+        type: time
+      - name: ai_share_band
+        sql: "multiIf(isNull(ai_share), NULL, ai_share < 0.25, '0–25%', ai_share < 0.75, '25–75%', '75–100%')"
+        type: string
+    measures:
+      - name: time_to_first_review_p50
+        title: Time to first review (median, seconds)
+        sql: "quantileIf(0.5)(first_review_secs, src = 'pr' AND isNotNull(first_review_secs))"
+        type: number
+        meta:
+          metric_id: M21
+      - name: review_rounds_avg
+        title: Review rounds (average)
+        sql: "avgIf(review_rounds, src = 'pr')"
+        type: number
+        meta:
+          metric_id: M22
+      - name: comments_per_100_lines
+        title: Review comments per 100 landed lines
+        sql: "countIf(src = 'comment' AND is_reply = 0) * 100 / nullIf(sumIf(landed_lines, src = 'pr'), 0)"
+        type: number
+        meta:
+          metric_id: M23
+      - name: comments_on_ai_rate
+        title: Comments per 100 AI lines
+        sql: "countIf(src = 'comment' AND target_kind = 'ai') * 100 / nullIf(sumIf(landed_ai_lines, src = 'pr'), 0)"
+        type: number
+        meta:
+          metric_id: M24
+      - name: comments_on_human_rate
+        title: Comments per 100 human lines
+        sql: "countIf(src = 'comment' AND target_kind = 'human') * 100 / nullIf(sumIf(landed_lines, src = 'pr') - sumIf(landed_ai_lines, src = 'pr'), 0)"
+        type: number
+        meta:
+          metric_id: M24
+      - name: rubber_stamp_rate
+        title: Rubber-stamp rate
+        sql: "countIf(src = 'pr' AND approved = 1 AND comments_n = 0 AND changed_lines >= 200) / nullIf(countIf(src = 'pr' AND approved = 1 AND changed_lines >= 200), 0)"
+        type: number
+        meta:
+          metric_id: M25

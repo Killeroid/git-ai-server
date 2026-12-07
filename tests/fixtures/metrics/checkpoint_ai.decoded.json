@@ -1,0 +1,103 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "ede238d1f2a24ad699779358750e09f2e192ff1de5fffa54ca05dddd28bb6461",
+      "event_id": 4,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 4,
+        "t": 1730000000,
+        "v": {
+          "0": 1730000000,
+          "1": "ai_agent",
+          "2": "src/main.rs",
+          "3": 12,
+          "4": 0,
+          "5": 12,
+          "6": 0
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "checkpoint",
+        "values": {
+          "checkpoint_ts": "1730000000",
+          "file_path": "src/main.rs",
+          "kind": "ai_agent",
+          "lines_added": 12,
+          "lines_added_sloc": 12,
+          "lines_deleted": 0,
+          "lines_deleted_sloc": 0
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "3626927d6260ec36f1487d95ea3d117b79c5cd158b7b11ab8da6df0a55067dbf",
+      "event_id": 4,
+      "index": 1,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 4,
+        "t": 1730000060,
+        "v": {
+          "0": 1730000060,
+          "1": "ai_agent",
+          "2": "src/lib.rs",
+          "3": 7,
+          "4": 0,
+          "5": 7,
+          "6": 0
+        }
+      },
+      "ts": "2024-10-27T03:34:20.000Z",
+      "values": {
+        "kind": "checkpoint",
+        "values": {
+          "checkpoint_ts": "1730000060",
+          "file_path": "src/lib.rs",
+          "kind": "ai_agent",
+          "lines_added": 7,
+          "lines_added_sloc": 7,
+          "lines_deleted": 0,
+          "lines_deleted_sloc": 0
+        }
+      }
+    }
+  ]
+}

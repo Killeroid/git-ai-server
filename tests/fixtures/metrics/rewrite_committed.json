@@ -1,0 +1,38 @@
+{
+  "events": [
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 7,
+      "t": 1730000000,
+      "v": {
+        "0": 2,
+        "2": 14,
+        "3": [
+          "all",
+          "claude::claude-sonnet-4-5"
+        ],
+        "5": [
+          12,
+          12
+        ],
+        "6": [
+          12,
+          12
+        ],
+        "13": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n",
+        "15": "squash_merge",
+        "16": [
+          "1111111111111111111111111111111111111111",
+          "2222222222222222222222222222222222222222",
+          "3333333333333333333333333333333333333333"
+        ]
+      }
+    }
+  ],
+  "v": 1
+}

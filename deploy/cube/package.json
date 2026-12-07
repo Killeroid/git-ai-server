@@ -1,0 +1,6 @@
+{
+  "name": "gitai-cube-config",
+  "private": true,
+  "type": "commonjs",
+  "description": "Cube's own configuration (cube.js) is CommonJS; this keeps it so under the repo's ESM root (T35)."
+}

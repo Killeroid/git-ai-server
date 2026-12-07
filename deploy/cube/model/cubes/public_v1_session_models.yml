@@ -1,0 +1,28 @@
+# Owned by T35. Models used per session (checkpoint rows grouped by session and model).
+cubes:
+  - name: public_v1_session_models
+    title: Session models (CLI)
+    sql: |
+      SELECT org_id, session_id, model, person_id FROM fact_checkpoint FINAL
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: owner_person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        public: false
+        meta:
+          person_level: true
+      - name: session_id
+        sql: session_id
+        type: string
+      - name: model
+        sql: model
+        type: string
+    measures:
+      - name: event_count
+        type: count
+        meta:
+          metric_id: compat

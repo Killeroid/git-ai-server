@@ -1,0 +1,46 @@
+{{/*
+`node server/packages/api/dist/main.js migrate` as a Helm hook. It is the only workload that receives MIGRATE_DATABASE_URL and the only user of the ClickHouse admin login
+(09 section 10 G24, G50). ClickHouse is a chart resource, so on a new cluster the first install runs with migrate.enabled=false, then
+a normal upgrade runs this hook (G50 item 3).
+*/}}
+{{- if .Values.migrate.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        {{- include "gitai.podLabels" (dict "ctx" . "name" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      securityContext:
+        {{- include "gitai.serverPodSecurityContext" . | nindent 8 }}
+      serviceAccountName: {{ include "gitai.sa" "migrate" }}
+      containers:
+        - name: migrate
+          image: {{ include "gitai.image" (dict "ctx" . "name" "gitai-server") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            {{- toYaml .Values.migrate.command | nindent 12 }}
+          env:
+            {{- include "gitai.appEnv" (dict "ctx" . "secret" "gitai-migrate-secrets" "chUser" "gitai_admin" "chKey" "clickhouse-admin-password" "heap" .Values.api.nodeMaxOldSpaceMiB) | nindent 12 }}
+            - name: MIGRATE_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: gitai-migrate-secrets, key: migrate-database-url } }
+          securityContext:
+            {{- include "gitai.serverSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            {{- include "gitai.tmpMount" . | nindent 12 }}
+            - { name: secrets, mountPath: /secrets, readOnly: true }
+      volumes:
+        {{- include "gitai.tmpVolume" . | nindent 8 }}
+        {{- include "gitai.secretsVolume" (dict "spc" (ternary "gitai-kv-migrate" "" (eq .Values.secrets.source "keyvault")) "secret" "gitai-migrate-secrets") | nindent 8 }}
+{{- end }}

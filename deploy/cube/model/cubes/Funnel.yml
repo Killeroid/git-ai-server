@@ -1,0 +1,149 @@
+# (No dollar sign or question mark in the SQL below: Cube substitutes `?` parameters with String.replace, where `$'` is special.)
+# T35F1 adds M39 (`generated_production_ratio`): gross agent output (M11) over the AI lines in production, by repo, team and
+# model. The `prod` rows are AI lines of landed tracked or bot commits: for a repo with a production provider configured
+# (`dict_repo_production.configured`) only those released (`repo_commits.in_production_at`), for a repo without one every
+# landed AI line, and `production_basis` says which ('production' or 'landed (no production provider)'), so the two are
+# never silently mixed. Every row, checkpoint or landed, resolves its repo from its URL (lower case, without a trailing `.git` or slash, through `dict_repo_by_url`) and takes both `repo_url` (the repo's normalized URL) and the basis from that repo, so numerator and denominator of M39 land in the same bucket whatever the URL spelling.
+# Owned by T35. The rejection funnel M10 to M13 (07 section 2.2). Gross agent output (M11) includes the agent rewriting its
+# own output: it is churn, not rejection (FUN-010). One row per source row (`src`): edit decisions, agent checkpoints,
+# per-session committed lines, Committed events and landed commits.
+cubes:
+  - name: Funnel
+    title: Funnel
+    sql: |
+      SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+             if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row,
+             dictGetOrNull('gitai.dict_repo_by_url', 'repo_id',
+               tuple(lowerUTF8(replaceRegexpOne(x.repo_url, '(\\.git|)/*\\z', '')))) AS resolved_repo_id,
+             if(isNull(resolved_repo_id), x.repo_url, dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(resolved_repo_id), x.repo_url)) AS repo_url_resolved,
+             if(dictGetOrDefault('gitai.dict_repo_production', 'configured', tuple(ifNull(resolved_repo_id, toUUID('00000000-0000-0000-0000-000000000000'))), 0) = 1,
+                'production', 'landed (no production provider)') AS prod_basis
+      FROM (
+        SELECT 'edit' AS src, org_id, dictGetOrNull('gitai.dict_person_by_email', 'person_id', tuple(lower(email))) AS person_id,
+               repo_url, 'claude' AS agent, session_id, ts, '' AS commit_sha,
+               if(decision IN ('accept', 'accepted'), toUInt64(count), toUInt64(0)) AS accepted,
+               if(decision IN ('reject', 'rejected'), toUInt64(count), toUInt64(0)) AS rejected,
+               toUInt64(0) AS lines, toUInt64(0) AS ai_additions, toUInt64(0) AS ai_accepted, toUInt8(0) AS has_committed,
+               '' AS model
+        FROM fact_edit_decisions FINAL
+        WHERE tool = 'claude_code'
+        UNION ALL
+        SELECT 'ckpt', org_id, person_id, repo_url, tool, session_id, checkpoint_ts, '', toUInt64(0), toUInt64(0),
+               toUInt64(lines_added), toUInt64(0), toUInt64(0),
+               toUInt8((org_id, session_id) IN (SELECT org_id, session_id FROM v_session_lines WHERE committed_lines > 0)),
+               model
+        FROM fact_checkpoint FINAL
+        WHERE kind = 'ai_agent'
+        UNION ALL
+        SELECT 'session', s.org_id, s.person_id, s.repo_url, s.agent, s.session_id, s.start_time, '', toUInt64(0), toUInt64(0),
+               toUInt64(l.committed_lines), toUInt64(0), toUInt64(0), toUInt8(0), ''
+        FROM v_sessions AS s
+        INNER JOIN v_session_lines AS l ON l.org_id = s.org_id AND l.session_id = s.session_id
+        UNION ALL
+        SELECT 'committed', org_id, person_id, repo_url, '', '', event_ts, commit_sha, toUInt64(0), toUInt64(0), toUInt64(0),
+               toUInt64(ai_additions), toUInt64(ai_accepted), toUInt8(0), ''
+        FROM fact_committed FINAL
+        WHERE tool = 'all'
+        UNION ALL
+        SELECT 'landed', c.org_id, c.author_person_id, dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(c.repo_id), ''), '',
+               '', c.landed_at, c.commit_sha, toUInt64(0), toUInt64(0), toUInt64(0), toUInt64(0), toUInt64(0),
+               toUInt8((c.org_id, c.commit_sha) IN (SELECT org_id, commit_sha FROM fact_committed FINAL WHERE tool = 'all')), ''
+        FROM repo_commits AS c FINAL
+        WHERE c.is_deleted = 0 AND c.landed = 1
+        UNION ALL
+        SELECT 'prod', a.org_id, a.author_person_id, dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(a.repo_id), ''), a.agent,
+               '', a.landed_at, a.commit_sha, toUInt64(0), toUInt64(0), toUInt64(a.lines), toUInt64(0), toUInt64(0), toUInt8(0),
+               a.model
+        FROM (
+          SELECT f.*, dictGetOrDefault('gitai.dict_repo_production', 'configured', tuple(f.repo_id), 0) AS configured
+          FROM fact_landed_attribution AS f FINAL
+          WHERE f.origin_kind = 'ai' AND f.commit_class IN ('tracked', 'bot')
+        ) AS a
+        INNER JOIN (SELECT org_id, repo_id, commit_sha, in_production_at FROM repo_commits FINAL WHERE is_deleted = 0 AND landed = 1) AS rc
+          ON rc.org_id = a.org_id AND rc.repo_id = a.repo_id AND rc.commit_sha = a.commit_sha
+        WHERE a.configured = 0 OR isNotNull(rc.in_production_at)
+      ) AS x
+      LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', session_id, '|', commit_sha, '|', toString(ts), '|', toString(accepted), '|', toString(lines), '|', model, '|', agent, '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: repo_url
+        sql: repo_url_resolved
+        type: string
+      - name: agent
+        sql: agent
+        type: string
+      - name: week
+        sql: ts
+        type: time
+      - name: session_id
+        sql: session_id
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: production_basis
+        sql: prod_basis
+        type: string
+        title: Basis of the production lines (production, or landed where the repo has no production provider)
+    measures:
+      - name: edit_acceptance
+        title: Edit acceptance
+        sql: "sumIf(accepted, src = 'edit') / nullIf(sumIf(accepted, src = 'edit') + sumIf(rejected, src = 'edit'), 0)"
+        type: number
+        meta:
+          metric_id: M10
+      - name: gross_agent_output
+        title: Gross agent output (churn)
+        sql: "sumIf(lines, src = 'ckpt')"
+        type: number
+        meta:
+          metric_id: M11
+      - name: agent_churn_ratio
+        title: Agent churn ratio (gross output over committed AI lines)
+        sql: "sumIf(lines, src = 'ckpt' AND has_committed = 1) / nullIf(sumIf(lines, src = 'session'), 0)"
+        type: number
+        meta:
+          metric_id: M12
+      - name: committed_unedited
+        title: Committed unedited
+        sql: "sumIf(ai_accepted, src = 'committed') / nullIf(sumIf(ai_additions, src = 'committed'), 0)"
+        type: number
+        meta:
+          metric_id: M13
+      - name: committed_event_coverage
+        title: Committed event coverage (shown next to committed unedited)
+        sql: "countDistinctIf(commit_sha, src = 'landed' AND has_committed = 1) / nullIf(countDistinctIf(commit_sha, src = 'landed'), 0)"
+        type: number
+        meta:
+          metric_id: M13
+      - name: ai_lines_in_production
+        title: AI lines in production (AI lines landed where the repo has no production provider)
+        sql: "sumIf(lines, src = 'prod')"
+        type: number
+        meta:
+          metric_id: M39
+      - name: generated_production_ratio
+        title: Generated to production ratio (gross agent output over AI lines in production, or landed where no production provider)
+        sql: "sumIf(lines, src = 'ckpt') / nullIf(sumIf(lines, src = 'prod'), 0)"
+        type: number
+        meta:
+          metric_id: M39

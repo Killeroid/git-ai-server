@@ -1,0 +1,2 @@
+# Test profile: deny everything. App services have no way out in tests (09 section 10 G38 item 2).
+# An empty list is intentional; do not add hosts here.

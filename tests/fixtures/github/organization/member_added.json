@@ -1,0 +1,41 @@
+{
+  "action": "member_added",
+  "membership": {
+    "url": "https://api.github.com/orgs/acme/memberships/bob",
+    "state": "active",
+    "role": "member",
+    "user": {
+      "login": "bob",
+      "id": 502,
+      "node_id": "U_502",
+      "type": "User",
+      "site_admin": false,
+      "avatar_url": "https://avatars.githubusercontent.com/u/502?v=4",
+      "html_url": "https://github.com/bob",
+      "url": "https://api.github.com/users/bob"
+    }
+  },
+  "organization": {
+    "login": "acme",
+    "id": 900,
+    "node_id": "O_900",
+    "type": "Organization",
+    "site_admin": false,
+    "url": "https://api.github.com/users/acme",
+    "html_url": "https://github.com/acme"
+  },
+  "sender": {
+    "login": "alice",
+    "id": 501,
+    "node_id": "U_501",
+    "type": "User",
+    "site_admin": false,
+    "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+    "html_url": "https://github.com/alice",
+    "url": "https://api.github.com/users/alice"
+  },
+  "installation": {
+    "id": 7001,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNzAwMQ=="
+  }
+}

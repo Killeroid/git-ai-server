@@ -1,0 +1,15 @@
+dist
+node_modules
+pnpm-lock.yaml
+server/packages/native/target
+tools/otel-helper/target
+tools/otel-helper/target-linux
+server/packages/native/index.js
+server/packages/native/index.d.ts
+server/packages/core/src/db/schema.generated.ts
+web
+docs
+deploy
+tests
+reference-rust-build
+*.md

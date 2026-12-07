@@ -1,0 +1,64 @@
+{{/*
+T43 (T23-R9): the worker sets gc.auto 0 on every mirror, so a mirror never repacks and its loose objects keep growing. Once a week this Job runs
+`git repack -d` in every mirror (never `gc --prune`: T24 needs the objects of dropped commits). It runs on the node of the worker pod and mounts the
+same claim (`mirrors-worker-0`, the first replica disk). Switch off with backup.mirrorRepack.enabled=false. Not rendered in the local profile (no workload identity; T42 tests expect no CronJob there).
+*/}}
+{{- if and .Values.identity.workload (dig "mirrorRepack" "enabled" true .Values.backup) }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mirror-repack
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "mirror-repack") | nindent 4 }}
+spec:
+  schedule: "0 3 * * 0"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 21600
+      template:
+        metadata:
+          labels:
+            {{- include "gitai.labels" (dict "ctx" . "name" "mirror-repack") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            {{- include "gitai.serverPodSecurityContext" . | nindent 12 }}
+            fsGroupChangePolicy: OnRootMismatch
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels: { app: worker }
+          containers:
+            - name: repack
+              image: {{ include "gitai.image" (dict "ctx" . "name" "gitai-server") }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: [/bin/sh, -c]
+              args:
+                - |
+                  set -eu
+                  export HOME=/tmp
+                  for mirror in /var/lib/gitai/mirrors/*.git; do
+                    [ -d "$mirror" ] || continue
+                    git -C "$mirror" repack -d
+                  done
+              resources:
+                requests: { cpu: 250m, memory: 256Mi }
+                limits: { cpu: "2", memory: 1Gi }
+              securityContext:
+                {{- include "gitai.serverSecurityContext" . | nindent 16 }}
+              volumeMounts:
+                {{- include "gitai.tmpMount" . | nindent 16 }}
+                - { name: mirrors, mountPath: /var/lib/gitai/mirrors }
+          volumes:
+            {{- include "gitai.tmpVolume" . | nindent 12 }}
+            - name: mirrors
+              persistentVolumeClaim: { claimName: mirrors-worker-0 }
+{{- end }}

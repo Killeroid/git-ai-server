@@ -1,0 +1,123 @@
+# Defaults for the gitai chart (T42). No secret values live here or in the values files: secrets are Key Vault names
+# (templates/secretproviderclass.yaml) or, in the local profile, Kubernetes Secrets created outside the chart.
+
+image:
+  registry: ""        # required: the ACR login server (or localhost:5001 locally); every image is pulled from here (NFR-018)
+  tag: ""             # required: the CI-built tag for the gitai-* images; never latest (OPS-002)
+  pullPolicy: IfNotPresent
+  clickhouse: { repository: clickhouse/clickhouse-server, tag: "25.8" }   # imported with `az acr import` (deploy/infra/README.md)
+
+org: { id: "", name: "" }                 # seeds the default org (ORG_ID, ORG_NAME)
+publicBaseUrl: ""                         # https://<public host>; PUBLIC_BASE_URL and the Gateway host name
+
+gitai: { pinnedVersion: "" }              # GITAI_PINNED_VERSION: the git-ai release tag served by /worker/releases
+platform: { dataAccess: full }            # PLATFORM_DATA_ACCESS: full or none (09 section 10 G34 item 7)
+
+# --- G38 item 7: Azure by default, local profile in values-local.yaml
+secrets: { source: keyvault }             # keyvault (CSI driver) or kubernetes (Secrets gitai-secrets, gitai-migrate-secrets, gitai-tls made outside the chart)
+identity: { workload: true }              # false: no workload identity; the Blob connection string comes from the Secret (key blob-connection-string)
+gateway:
+  className: azure-alb-external           # or envoy
+  albId: ""                               # output alb_id of the Bicep deployment (azure-alb-external only)
+  frontendName: gitai                     # the AGC frontend (azure-alb-external only)
+  wafPolicyId: ""                         # output waf_policy_id (azure-alb-external only)
+storage:
+  className: ""                           # set to use one storage class for every volume (local: standard)
+  accountUrl: ""                          # output storage_account_url
+  classes: { create: true }               # renders StorageClass managed-csi-premium-zrs and VolumeSnapshotClass csi-azuredisk-vsc
+extraCaCerts:                             # off by default: a public CA certificate for NODE_EXTRA_CA_CERTS on api and worker (a private OIDC issuer, the kind profile)
+  configMapName: ""                       # a ConfigMap or a Secret (secretName), not both, holding the PEM bundle under `key`
+  secretName: ""
+  key: ca.crt
+egress: { proxy: "" }                     # optional HTTPS_PROXY for api, worker and migrate (the local Squid)
+
+keyVault: { name: "", tenantId: "" }      # outputs key_vault_uri and the tenant
+identities:                               # outputs identity_client_ids
+  api: { clientId: "" }
+  worker: { clientId: "" }
+  web: { clientId: "" }
+  cube: { clientId: "" }
+  otel: { clientId: "" }
+  clickhouse-backup: { clientId: "" }
+  migrate: { clientId: "" }
+  clickhouse: { clientId: "" }              # the ClickHouse pod (09 section 10 G51)
+entra: { enabled: true }                  # false when the deployment has no Entra (then drop ENTRA_* from env and the secret)
+
+# Non-secret variables of 09 section 7 and 10 F2, by name. Names the chart sets itself, and DEV_AUTH and TEST_CLOCK_ENABLED, are refused.
+env:
+  clickhousePgUser: gitai_dict            # CLICKHOUSE_PG_USER
+  LOG_LEVEL: info
+  WORKER_CONCURRENCY: "4"
+
+network:                                  # for the NetworkPolicies (outputs of the Bicep network module)
+  privateEndpointsCidr: 10.40.17.0/24
+  agcCidr: 10.40.18.0/24
+  kubeDns: { namespace: kube-system, labels: { k8s-app: kube-dns } }
+
+migrate:
+  enabled: true                           # false on the first install (09 section 10 G50 item 3)
+  command: [node, server/packages/api/dist/main.js, migrate]
+
+api:
+  replicas: 2
+  nodeSelector: { pool: api }             # the api pool, the only subnet with open HTTPS egress (G37)
+  tolerations: [{ key: gitai/api, operator: Equal, value: "true", effect: NoSchedule }]
+  command: [node, server/packages/api/dist/main.js, serve]   # WORKDIR /app of server/Dockerfile (09 section 5.0)
+  terminationGracePeriodSeconds: 30       # request drain plus T08's short readiness drain; 09 sets no other value
+  # PLACEHOLDER, not a measured value (TS13): about 75 percent of the memory limit below, in MiB. T44's load test tunes both. The migrate Job reuses it.
+  nodeMaxOldSpaceMiB: 1536
+  resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: "2", memory: 2Gi } }
+worker:
+  replicas: 1
+  mirrorStorage: 512Gi
+  mirrorStorageClass: managed-csi-premium
+  sandboxSizeLimit: 50Gi                  # emptyDir at /var/lib/gitai/sandboxes (T33): one clone per running reconcile job; the pod is evicted above it
+  command: [node, server/packages/worker/dist/main.js]
+  terminationGracePeriodSeconds: 75       # must stay above the worker's 60 s drain of in-flight jobs on SIGTERM (T05 DRAIN_MS)
+  # PLACEHOLDER, not a measured value (TS13): about 75 percent of the memory limit below, in MiB. T44's load test tunes it.
+  nodeMaxOldSpaceMiB: 6144
+  # ephemeral-storage: the request equals worker.sandboxSizeLimit; the limit adds /home/gitai (256Mi) and /tmp, which share the container's budget
+  resources: { requests: { cpu: "1", memory: 2Gi, ephemeral-storage: 50Gi }, limits: { cpu: "4", memory: 8Gi, ephemeral-storage: 52Gi } }
+web:
+  replicas: 1
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: "1", memory: 512Mi } }
+cube:
+  replicas: 1
+  # memory: Cube's own cache and query queue in the process. Correct for exactly one replica (the chart's design: one Cube, D35 style
+  # single node) and needs no extra workload. cubestore: set cubestore.host to a Cube Store service (the chart does not deploy one)
+  # before running more than one Cube replica or relying on pre-aggregations; the chart refuses memory with replicas above 1.
+  cacheAndQueueDriver: memory
+  cubestore: { host: "", port: 3030 }
+  resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: "2", memory: 2Gi } }
+  sqlApi:
+    enabled: true                         # internal load balancer only, never through the gateway (G40 item 7)
+    clientCidrs: []                       # the corporate ranges of the Bicep parameter biClientCidrs
+otel:
+  replicas: 2
+  authenticator: proxy                    # proxy, oidc or shared (09 section 10 G33)
+  resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
+
+clickhouseOperator: { enabled: true }
+clickhouse:
+  storage: 1Ti
+  database: gitai
+  storageClass: managed-csi-premium-zrs
+  nodeSelector: { pool: clickhouse }
+  tolerations: [{ key: dedicated, operator: Equal, value: clickhouse, effect: NoSchedule }]
+  resources: { requests: { cpu: "6", memory: 48Gi }, limits: { memory: 56Gi } }
+
+# read by T43's templates. credentialsReady (set true per environment once Key Vault holds clickhouse-backup-password) also adds the gitai_backup
+# ClickHouse user and its secret entry. I6 MUST TEST that user with only ALTER FREEZE PARTITION plus SELECT ON system.* and drop the SELECT on the
+# data databases if clickhouse-backup still works (the SELECT makes transcripts and OTel content readable; AGENTS.md section 7).
+backup: { enabled: true }
+
+# Values for the operator subchart: images from our registry (set the registry again in the environment values), no secret
+# generated by the chart (templates/operator-secret.yaml makes a random one that stays in the cluster).
+altinity-clickhouse-operator:
+  secret: { create: false }
+  operator: { image: { repository: "", tag: 0.24.5 } }
+  metrics: { image: { repository: "", tag: 0.24.5 } }
+  configs:
+    files:
+      config.yaml:
+        clickhouse: { access: { secret: { name: gitai-clickhouse-operator } } }

@@ -1,0 +1,91 @@
+# Dependencies and build output (TypeScript, Next.js, native addon)
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+web/.next/
+server/packages/native/target/
+server/packages/native/*.node
+# (the addon's generated index.js and index.d.ts ARE committed, see T01)
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+deploy/compose/.env
+# the committed test env file holds fake values only (AGENTS.md section 7)
+!deploy/compose/.env.test
+deploy/compose/certs/
+**/*.pem
+!tests/fixtures/**/*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+!*.pub
+credentials.json
+service-account*.json
+client_secret*.json
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.toml
+.secrets/
+.netrc
+.pypirc
+local.settings.json
+
+# Python (e2e tests, mocks, docs tooling)
+__pycache__/
+*.py[oc]
+.venv
+venv/
+env/
+*.egg-info
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit.xml
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# macOS, Windows, IDE
+**/.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea
+.vscode
+
+# Claude Code: commit shared project configuration, ignore personal overrides
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/rules/
+!.claude/skills/
+!.claude/commands/
+!.claude/agents/
+!.claude/docs/
+.claude/settings.local.json
+.claude/*.log
+
+# Cloned upstream used only by the weekly drift job (T44)
+/upstream/

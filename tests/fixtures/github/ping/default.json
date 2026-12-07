@@ -1,0 +1,31 @@
+{
+  "zen": "Keep it logically awesome.",
+  "hook_id": 1,
+  "hook": {
+    "type": "App",
+    "id": 1,
+    "active": true,
+    "events": [
+      "push",
+      "pull_request"
+    ],
+    "app_id": 4242,
+    "config": {
+      "content_type": "json",
+      "url": "https://gitai.localtest.me/hooks/github",
+      "insecure_ssl": "0"
+    },
+    "created_at": "2026-11-20T10:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z"
+  },
+  "sender": {
+    "login": "alice",
+    "id": 501,
+    "node_id": "U_501",
+    "type": "User",
+    "site_admin": false,
+    "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+    "html_url": "https://github.com/alice",
+    "url": "https://api.github.com/users/alice"
+  }
+}

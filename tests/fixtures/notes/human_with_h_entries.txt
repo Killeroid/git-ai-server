@@ -1,0 +1,14 @@
+a.txt
+  h_f3d1c2482e1c40 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b4de2989110defca02d94c45f27518531cd11468",
+  "prompts": {},
+  "humans": {
+    "h_f3d1c2482e1c40": {
+      "author": "x <x@acme.test>"
+    }
+  }
+}

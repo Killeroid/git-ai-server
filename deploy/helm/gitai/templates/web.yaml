@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "web") | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels:
+        {{- include "gitai.podLabels" (dict "ctx" . "name" "web") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "gitai.sa" "web" }}
+      containers:
+        - name: web
+          image: {{ include "gitai.image" (dict "ctx" . "name" "gitai-web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /login, port: http }
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext:
+            {{- include "gitai.securityContext" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 3000, targetPort: http }

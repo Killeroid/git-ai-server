@@ -1,0 +1,12 @@
+apiVersion: v2
+name: gitai
+description: git-ai Teams server (api, worker, web, Cube, OTel Collector, ClickHouse) on AKS (T42)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  # The operator that runs the ClickHouseInstallation. Pinned to an exact 0.24.x; its images come from our registry (values.yaml).
+  - name: altinity-clickhouse-operator
+    version: 0.24.5
+    repository: https://helm.altinity.com
+    condition: clickhouseOperator.enabled

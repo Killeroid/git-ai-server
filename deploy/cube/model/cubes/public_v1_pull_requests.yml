@@ -1,0 +1,37 @@
+# Owned by T35. Pull requests and the share with AI-assisted lines (M01 restricted to the PR: landed, or at peak).
+cubes:
+  - name: public_v1_pull_requests
+    title: Pull requests (CLI)
+    sql: |
+      SELECT org_id, pr_id, opened_at, state, ai_share_landed, ai_share_peak,
+             dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(repo_id), '') AS repo_url
+      FROM fact_pr FINAL
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: pr_id
+        sql: toString(pr_id)
+        type: string
+        primary_key: true
+        public: false
+      - name: opened_time
+        sql: opened_at
+        type: time
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: state
+        sql: state
+        type: string
+    measures:
+      - name: pull_requests
+        type: count
+        meta:
+          metric_id: compat
+      - name: ai_assisted_pull_requests
+        sql: "countIf(ai_share_landed > 0 OR ai_share_peak > 0)"
+        type: number
+        meta:
+          metric_id: M01

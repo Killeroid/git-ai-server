@@ -1,0 +1,49 @@
+# Owned by T35. AI lines per PR and session: the landed AI lines for a merged PR (M02), else the latest snapshot's
+# AI lines. `pr_number` is digits only (the CLI parses it as an integer).
+cubes:
+  - name: public_v1_pr_sessions
+    title: PR sessions (CLI)
+    sql: |
+      SELECT s.org_id AS org_id, s.session_key AS session_id, ifNull(r.url_normalized, '') AS repo_url,
+             toString(p.number) AS pr_number, s.agent AS agent, s.model AS model_raw, o.person_id AS person_id,
+             if(p.state = 'merged', toUInt64(ifNull(f.landed_ai_lines, 0)), toUInt64(s.ai_lines)) AS ai_lines
+      FROM (SELECT org_id, repo_id, pr_id, session_key, argMax(agent, snapshot_at) AS agent, argMax(model, snapshot_at) AS model,
+                   argMax(ai_lines, snapshot_at) AS ai_lines
+            FROM fact_pr_snapshot FINAL WHERE session_key != '' GROUP BY org_id, repo_id, pr_id, session_key) AS s
+      INNER JOIN (SELECT org_id, pr_id, number, state FROM fact_pr FINAL) AS p ON p.org_id = s.org_id AND p.pr_id = s.pr_id
+      LEFT JOIN (SELECT org_id, pr_id, session_key, landed_ai_lines FROM fact_pr_final FINAL) AS f
+        ON f.org_id = s.org_id AND f.pr_id = s.pr_id AND f.session_key = s.session_key
+      LEFT JOIN (SELECT id AS repo_id, url_normalized FROM dict_repo) AS r ON r.repo_id = s.repo_id
+      LEFT JOIN (SELECT org_id, session_id, person_id FROM v_sessions) AS o ON o.org_id = s.org_id AND o.session_id = s.session_key
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: owner_person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        public: false
+        meta:
+          person_level: true
+      - name: session_id
+        sql: session_id
+        type: string
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: pr_number
+        sql: pr_number
+        type: string
+      - name: agent
+        sql: agent
+        type: string
+      - name: model_raw
+        sql: model_raw
+        type: string
+    measures:
+      - name: total_ai_lines
+        sql: sum(ai_lines)
+        type: number
+        meta:
+          metric_id: M02

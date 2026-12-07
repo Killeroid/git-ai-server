@@ -1,0 +1,109 @@
+{{/*
+The ClickHouseInstallation `gitai`: 1 shard, 1 replica, no Keeper (D35). Six users with direct grants and no roles (09 section 10 G50 item 2):
+an XML user can't hold the SQL roles T04 creates. Passwords come from Secret gitai-clickhouse-users, which this pod's own
+SecretProviderClass mount creates (09 section 10 G51). The service `clickhouse-gitai` is a ClusterIP (the operator default is a load balancer).
+*/}}
+{{- $db := .Values.clickhouse.database }}
+{{- $users := dict "gitai_admin" "clickhouse-admin-password" "gitai" "clickhouse-password" "gitai_worker" "clickhouse-worker-password" "gitai_collector" "clickhouse-collector-password" "cube_ro" "clickhouse-cube-password" }}
+{{- $backup := dig "credentialsReady" false .Values.backup }}
+{{- if $backup }}{{ $_ := set $users "gitai_backup" "clickhouse-backup-password" }}{{ end }}
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: gitai
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "clickhouse") | nindent 4 }}
+spec:
+  defaults:
+    templates:
+      podTemplate: clickhouse
+      dataVolumeClaimTemplate: data-clickhouse
+      serviceTemplate: clickhouse
+  configuration:
+    clusters:
+      - name: main
+        layout: { shardsCount: 1, replicasCount: 1 }
+    profiles:
+      default/async_insert: 1
+    users:
+      {{- range $user, $key := $users }}
+      {{ $user }}/password:
+        valueFrom: { secretKeyRef: { name: gitai-clickhouse-users, key: {{ $key }} } }
+      {{ $user }}/networks/ip: ["::/0"]   # pod network only; the NetworkPolicies decide who connects
+      {{- end }}
+      gitai_admin/access_management: 1     # the migrate Job only; all privileges, which is why it cannot also carry grants
+      # api and worker: what `api migrate` gives gitai_api and gitai_worker in compose (core/src/migrate.ts clickhouseUsers): no DDL,
+      # no DROP or TRUNCATE (TS27 item 2). A CHI user cannot hold the roles of migration 0401, so the role's rights are direct grants.
+      gitai/grants/query:
+        - GRANT SELECT, INSERT, ALTER DELETE, ALTER UPDATE, dictGet ON {{ $db }}.*
+      gitai_worker/grants/query:
+        - GRANT SELECT, INSERT, ALTER DELETE, ALTER UPDATE, dictGet ON {{ $db }}.*
+        - GRANT SELECT, INSERT, ALTER DELETE, ALTER UPDATE ON otel_quarantine.*
+      # write-only (OTL-010, CHU1): the scrub and fact views run as their definer, the migrate user (migration 1810)
+      gitai_collector/grants/query:
+        - GRANT INSERT ON {{ $db }}_landing.*
+        - GRANT INSERT ON otel_quarantine.*
+      cube_ro/grants/query:
+        - GRANT SELECT ON {{ $db }}.*
+      {{- if $backup }}
+      # Only with backup.credentialsReady: ClickHouse must not need clickhouse-backup-password while backups are off.
+      # I6 MUST TEST: only ALTER FREEZE PARTITION plus SELECT ON system.*; drop the SELECT on the data databases if clickhouse-backup
+      # still works (SELECT makes transcripts and OTel content readable by this user; AGENTS.md section 7, T42F1-q1).
+      # clickhouse-backup (T43, T43-q1): freezes parts of the three databases and reads the table metadata; no write, no DDL. The
+      # CronJobs read its password from Secret gitai-clickhouse-users, key clickhouse-backup-password.
+      gitai_backup/grants/query:
+        - GRANT SELECT, ALTER FREEZE PARTITION ON {{ $db }}.*
+        - GRANT SELECT, ALTER FREEZE PARTITION ON {{ $db }}_landing.*
+        - GRANT SELECT, ALTER FREEZE PARTITION ON otel_quarantine.*
+        - GRANT SELECT ON system.*
+      {{- end }}
+  templates:
+    serviceTemplates:
+      - name: clickhouse
+        generateName: clickhouse-{chi}
+        spec:
+          type: ClusterIP
+          ports:
+            - { name: http, port: 8123 }
+            - { name: tcp, port: 9000 }
+    podTemplates:
+      - name: clickhouse
+        metadata:
+          labels:
+            {{- include "gitai.podLabels" (dict "ctx" . "name" "clickhouse") | nindent 12 }}
+        spec:
+          serviceAccountName: {{ include "gitai.sa" "clickhouse" }}
+          {{- with .Values.clickhouse.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.clickhouse.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext: { fsGroup: 101 }
+          containers:
+            - name: clickhouse
+              image: {{ printf "%s/%s:%s" (required "image.registry is required" .Values.image.registry) .Values.image.clickhouse.repository .Values.image.clickhouse.tag }}
+              resources:
+                {{- toYaml .Values.clickhouse.resources | nindent 16 }}
+              {{- if eq .Values.secrets.source "keyvault" }}
+              volumeMounts:
+                - { name: clickhouse-secrets, mountPath: /secrets, readOnly: true }
+              {{- end }}
+          {{- if eq .Values.secrets.source "keyvault" }}
+          volumes:
+            - name: clickhouse-secrets
+              csi:
+                driver: secrets-store.csi.k8s.io
+                readOnly: true
+                volumeAttributes: { secretProviderClass: gitai-kv-clickhouse }
+          {{- end }}
+    volumeClaimTemplates:
+      - name: data-clickhouse
+        spec:
+          accessModes: [ReadWriteOnce]
+          storageClassName: {{ include "gitai.storageClass" (dict "ctx" . "default" .Values.clickhouse.storageClass) }}
+          resources:
+            requests:
+              storage: {{ .Values.clickhouse.storage }}

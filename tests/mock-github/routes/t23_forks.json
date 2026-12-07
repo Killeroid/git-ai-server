@@ -1,0 +1,5 @@
+[
+  { "method": "GET", "path": "/repos/acme/alpha/forks", "status": 200, "body": [{ "full_name": "alice/alpha" }] },
+  { "method": "GET", "path": "/repos/acme/beta/forks", "status": 200, "body": [] },
+  { "method": "GET", "path": "/repos/acme/gamma/forks", "status": 200, "body": [] }
+]

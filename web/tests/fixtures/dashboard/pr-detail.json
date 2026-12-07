@@ -1,0 +1,23 @@
+{
+  "id": "0190d3f2-0000-7000-8000-0000000000d1",
+  "repo_id": "0190d3f2-0000-7000-8000-0000000000c1",
+  "repo_full_name": "acme/alpha",
+  "number": 12,
+  "title": "Add the importer",
+  "state": "merged",
+  "merge_method": "squash",
+  "draft": false,
+  "opened_at": "2026-11-28T09:00:00.000Z",
+  "merged_at": "2026-12-01T09:00:00.000Z",
+  "closed_at": "2026-12-01T09:00:00.000Z",
+  "additions": 40,
+  "deletions": 3,
+  "head_sha": "abc123",
+  "ai_share_landed": 0.6,
+  "coverage": 0.9,
+  "funnel": { "peak_ai_lines": 30, "landed_ai_lines": 24, "rejected_ai_lines": 6 },
+  "sessions": [
+    { "session_key": "K1", "agent": "claude", "model": "opus", "can_open_transcript": true },
+    { "session_key": "K2", "agent": null, "model": null, "can_open_transcript": false }
+  ]
+}

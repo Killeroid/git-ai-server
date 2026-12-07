@@ -1,0 +1,2 @@
+# web/ is its own pnpm project, not a member of the root workspace (09 section 2, TS12 item 4).
+packages: []

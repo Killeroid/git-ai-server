@@ -1,0 +1,44 @@
+{
+  "prs": [
+    {
+      "pr_id": "0190d3f2-0000-7000-8000-0000000000d1",
+      "repo_id": "0190d3f2-0000-7000-8000-0000000000c1",
+      "number": 12,
+      "title": "Add the importer",
+      "state": "merged",
+      "merged_at": "2026-12-01T09:00:00.000Z",
+      "ai_share_landed": 0.6,
+      "cost_usd": 1.25,
+      "tokens": 5000,
+      "agents": ["claude"],
+      "models": ["opus"]
+    },
+    {
+      "pr_id": "0190d3f2-0000-7000-8000-0000000000d2",
+      "repo_id": "0190d3f2-0000-7000-8000-0000000000c1",
+      "number": 13,
+      "title": "Fix the parser",
+      "state": "merged",
+      "merged_at": "2026-12-02T09:00:00.000Z",
+      "ai_share_landed": 0.1,
+      "cost_usd": null,
+      "tokens": null,
+      "agents": null,
+      "models": null
+    },
+    {
+      "pr_id": "0190d3f2-0000-7000-8000-0000000000d3",
+      "repo_id": "0190d3f2-0000-7000-8000-0000000000c1",
+      "number": 14,
+      "title": "Work in progress",
+      "state": "open",
+      "merged_at": null,
+      "ai_share_landed": null,
+      "cost_usd": 0.5,
+      "tokens": 900,
+      "agents": ["claude"],
+      "models": ["sonnet"]
+    }
+  ],
+  "next_cursor": null
+}

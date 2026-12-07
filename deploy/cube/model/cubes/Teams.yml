@@ -1,0 +1,25 @@
+# Owned by T35. Helper cube: the team each membership is reported under (PRV-009, D47). No measures.
+cubes:
+  - name: Teams
+    title: Teams
+    sql: |
+      SELECT DISTINCT org_id, team_id, effective_team_id, effective_team_name
+      FROM v_effective_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")}))
+      WHERE (org_id, team_id) IN (SELECT org_id, root_team_id FROM v_team_subtree GROUP BY org_id, root_team_id
+                                  HAVING count() >= toUInt32({SECURITY_CONTEXT.scope_min_team_size.unsafeValue("x")}))
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: team_id
+        sql: toString(team_id)
+        type: string
+        primary_key: true
+        public: true
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string

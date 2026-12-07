@@ -1,0 +1,38 @@
+.login {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.methods {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.dev {
+  margin-top: 32px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block: 10px;
+  max-width: 28rem;
+}
+
+.select label {
+  font-weight: 600;
+}
+
+.select select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 8px 10px;
+}

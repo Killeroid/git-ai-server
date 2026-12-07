@@ -1,0 +1,6 @@
+gitai {{ .Chart.Version }} installed in namespace {{ .Release.Namespace }}.
+{{- if not .Values.migrate.enabled }}
+
+migrate.enabled=false: the database migrations did NOT run. When ClickHouse is up, run the normal upgrade (without this flag)
+so the pre-upgrade migrate hook runs (deploy/helm/README.md, first install).
+{{- end }}

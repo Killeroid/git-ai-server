@@ -1,0 +1,23 @@
+# Single-org pilot fallback: one long-lived shared token (OTEL_SHARED_TOKEN). The org is ORG_ID; with more than one org the api
+# refuses the shared token (09 section 10 G36 item 15).
+extensions:
+  bearertokenauth:
+    scheme: Bearer
+    token: ${env:OTEL_SHARED_TOKEN}
+receivers:
+  otlp:
+    protocols:
+      http:
+        auth: { authenticator: bearertokenauth }
+      grpc:
+        auth: { authenticator: bearertokenauth }
+processors:
+  # shared mode has no identity: a client-supplied gitai.auth.subject is deleted, not trusted
+  attributes/identity:
+    actions:
+      - { key: gitai.auth.subject, action: delete }
+  resource/org:
+    attributes:
+      - { key: gitai.org_id, value: "${env:ORG_ID}", action: upsert }
+service:
+  extensions: [health_check, bearertokenauth]

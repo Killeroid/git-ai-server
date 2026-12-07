@@ -1,0 +1,45 @@
+[package]
+name = "gitai-native"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.90"
+license = "Apache-2.0"
+publish = false
+
+# Keep Cargo from looking upward for a workspace: this package is built on its own.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# CI-only fixture generator (09 section 5.4, section 10 F4); not part of the runtime image.
+[[bin]]
+name = "gen-metrics-fixtures"
+path = "src/bin/gen-metrics-fixtures.rs"
+
+[features]
+# `addon` compiles the napi-rs bindings (src/binding.rs). `cargo test --no-default-features` builds and tests
+# the napi-free glue without a Node host.
+default = ["addon"]
+addon = ["dep:napi", "dep:napi-derive"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi9", "dyn-symbols"], optional = true }
+napi-derive = { version = "3", optional = true }
+git-ai = { git = "https://github.com/git-ai-project/git-ai", rev = "cb36be43183841dfb378921eeb167469732667ce" }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1

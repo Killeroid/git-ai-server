@@ -1,0 +1,17 @@
+# No pod in namespace gitai reaches the internet (T49, 09 section 10 G38 item 1).
+# NetworkPolicies only add allows, and the chart allows api and worker to 0.0.0.0/0 on 443 (the Azure firewall decides
+# there). A Calico policy with a Deny rule is evaluated before them: everything outside the private ranges is dropped,
+# everything inside (pods, services, the kind node, the compose network) falls through to the chart's own policies.
+# Needs the Calico API server (projectcalico.org/v3), which the operator install in scripts/up.sh provides.
+apiVersion: projectcalico.org/v3
+kind: GlobalNetworkPolicy
+metadata:
+  name: gitai-deny-internet
+spec:
+  order: 10
+  selector: projectcalico.org/namespace == 'gitai'
+  types: [Egress]
+  egress:
+    - action: Deny
+      destination:
+        notNets: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]

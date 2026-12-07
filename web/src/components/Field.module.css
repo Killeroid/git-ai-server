@@ -1,0 +1,25 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block: 10px;
+  max-width: 28rem;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

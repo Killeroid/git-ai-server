@@ -1,0 +1,8 @@
+.banner {
+  border: 1px solid var(--bad);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--bad);
+  padding: 10px 12px;
+  margin-block: 12px;
+}

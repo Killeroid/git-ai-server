@@ -1,0 +1,180 @@
+{
+  "events": [
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 1,
+      "t": 1730000000,
+      "v": {
+        "0": 1,
+        "3": [
+          "all"
+        ],
+        "5": [
+          0
+        ]
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 2,
+      "t": 1730000001,
+      "v": {}
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 3,
+      "t": 1730000002,
+      "v": {
+        "0": "claude",
+        "1": "installed"
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 4,
+      "t": 1730000003,
+      "v": {
+        "0": 1730000003,
+        "1": "ai_agent",
+        "2": "src/main.rs",
+        "3": 1,
+        "4": 0,
+        "5": 1,
+        "6": 0
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "20": "claude",
+        "21": "claude-sonnet-4-5",
+        "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "24": "s_6af218189ae27d"
+      },
+      "e": 5,
+      "t": 1730000004,
+      "v": {
+        "0": {
+          "type": "user",
+          "uuid": "e1"
+        }
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "20": "claude",
+        "21": "claude-sonnet-4-5",
+        "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "24": "s_6af218189ae27d"
+      },
+      "e": 6,
+      "t": 1730000005,
+      "v": {
+        "0": {
+          "name": "claude_code.tool",
+          "spanId": "abc"
+        },
+        "1": "abc"
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 7,
+      "t": 1730000006,
+      "v": {
+        "0": 2,
+        "2": 14,
+        "3": [
+          "all",
+          "claude::claude-sonnet-4-5"
+        ],
+        "5": [
+          12,
+          12
+        ],
+        "6": [
+          12,
+          12
+        ],
+        "13": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n",
+        "15": "squash_merge",
+        "16": [
+          "1111111111111111111111111111111111111111",
+          "2222222222222222222222222222222222222222",
+          "3333333333333333333333333333333333333333"
+        ]
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "3": "7734793b756b3921c88db5375a8c156e9532447b"
+      },
+      "e": 8,
+      "t": 1730000007,
+      "v": {
+        "0": 1,
+        "1": 2,
+        "2": 3,
+        "3": 4
+      }
+    },
+    {
+      "a": {
+        "0": "1.7.6",
+        "1": "https://github.com/acme/alpha",
+        "2": "Dev One <dev1@acme.test>",
+        "20": "claude",
+        "21": "claude-sonnet-4-5",
+        "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "24": "s_6af218189ae27d"
+      },
+      "e": 9,
+      "t": 1730000008,
+      "v": {
+        "0": 1729998000,
+        "1": 1200,
+        "2": 100,
+        "3": 5000,
+        "4": 300,
+        "5": 6600,
+        "9": 4,
+        "10": 1,
+        "11": 0
+      }
+    }
+  ],
+  "v": 1
+}

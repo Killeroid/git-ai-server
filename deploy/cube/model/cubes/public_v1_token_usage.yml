@@ -1,0 +1,69 @@
+# Owned by T35. Token usage per session for `git-ai analyze` (05 section 8). The cost of a Claude Code session is the
+# OTel cost (fact_cc_cost); every other agent uses the TokenUsage estimate: never both for one session (D11, MET-035).
+# git-ai names the Claude Code tool `claude`, OTel names it `claude_code`: both mean the same agent here.
+cubes:
+  - name: public_v1_token_usage
+    title: Token usage (CLI)
+    sql: |
+      SELECT org_id, session_id, person_id, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+             reasoning_output_tokens, cost
+      FROM (
+        SELECT org_id, session_id, person_id, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+               reasoning_output_tokens,
+               if(tool IN ('claude', 'claude_code'), 0, est_cost_micro_usd / 1000000) AS cost
+        FROM fact_token_usage FINAL
+        UNION ALL
+        SELECT c.org_id, u.session_id, u.person_id, 0, 0, 0, 0, 0, c.cost
+        FROM (SELECT org_id, session_id AS external_session_id, sum(cost_usd) AS cost FROM fact_cc_cost FINAL
+              GROUP BY org_id, session_id) AS c
+        INNER JOIN (SELECT org_id, session_id, external_session_id, any(person_id) AS person_id FROM fact_token_usage FINAL
+                    WHERE tool IN ('claude', 'claude_code') AND external_session_id != ''
+                    GROUP BY org_id, session_id, external_session_id) AS u
+          ON u.org_id = c.org_id AND u.external_session_id = c.external_session_id
+      )
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: owner_person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        public: false
+        meta:
+          person_level: true
+      - name: session_id
+        sql: session_id
+        type: string
+    measures:
+      - name: total_input_tokens
+        sql: sum(input_tokens)
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_output_tokens
+        sql: sum(output_tokens)
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_cache_read_tokens
+        sql: sum(cache_read_tokens)
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_cache_creation_tokens
+        sql: sum(cache_write_tokens)
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_reasoning_tokens
+        sql: sum(reasoning_output_tokens)
+        type: number
+        meta:
+          metric_id: compat
+      - name: total_cost
+        title: API-equivalent cost
+        sql: sum(cost)
+        type: number
+        meta:
+          metric_id: M30

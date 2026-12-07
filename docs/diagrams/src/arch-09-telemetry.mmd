@@ -1,0 +1,18 @@
+flowchart LR
+  H["otel helper (MDM)<br/>signs in once with this server's OAuth,<br/>token in OS keychain"] -- "otelHeadersHelper:<br/>Authorization header" --> CC
+  H -- "POST /v1/otel/token" --> API9["api<br/>(issues short-lived JWT, D51)"]
+  CC["Claude Code<br/>(managed settings env)"] -- "OTLP metrics + events<br/>(traces: pilot only)" --> OTC["api OTLP proxy (per-user JWT) → OTel Collector<br/>proxy token → memory_limiter<br/>→ identity from X-Gitai-Subject<br/>→ resource(org_id) → route by service.name<br/>→ allow-list (onboarded) → batch"]
+  OT["Other AI tools<br/>(Codex CLI, Gemini CLI, …)"] -- "OTLP" --> OTC
+  OTC -. "validate JWT (JWKS)" .-> API9
+  OTC -- "onboarded (Claude Code + others)" --> RAW[("ClickHouse<br/>otel_logs, otel_metrics_*, otel_traces<br/>TTL 90 days")]
+  OTC -- "not onboarded, unfiltered" --> QZ[("otel_quarantine<br/>admin-only, TTL 90 days")]
+  QZ -. "replay through allow-list<br/>on onboarding" .-> RAW
+  RAW -- "MV" --> F1["fact_edit_decisions"]
+  RAW -- "MV" --> F2["fact_cc_cost"]
+  RAW -- "MV" --> F3["fact_active_time"]
+  RAW -- "MV" --> F4["fact_cc_api_errors"]
+  GA["git-ai SessionEvent / Checkpoint<br/>(external_session_id)"] --> J{{"join on<br/>session.id = external_session_id<br/>person from token (D51;<br/>user.email in pilot)<br/>repo url → repo"}}
+  F1 --> J
+  F2 --> J
+  F3 --> J
+  J --> CUBE["Cube"]

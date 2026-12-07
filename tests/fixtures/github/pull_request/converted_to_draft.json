@@ -1,0 +1,171 @@
+{
+  "action": "converted_to_draft",
+  "number": 11,
+  "pull_request": {
+    "url": "https://api.github.com/repos/acme/alpha/pulls/11",
+    "id": 5011,
+    "node_id": "PR_5011",
+    "html_url": "https://github.com/acme/alpha/pull/11",
+    "number": 11,
+    "state": "open",
+    "locked": false,
+    "title": "Add login flow (alpha #11)",
+    "user": {
+      "login": "alice",
+      "id": 501,
+      "node_id": "U_501",
+      "type": "User",
+      "site_admin": false,
+      "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+      "html_url": "https://github.com/alice",
+      "url": "https://api.github.com/users/alice"
+    },
+    "body": "Adds the login flow.",
+    "created_at": "2026-11-18T08:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "labels": [],
+    "draft": true,
+    "merged": false,
+    "merged_by": null,
+    "mergeable": null,
+    "comments": 0,
+    "review_comments": 0,
+    "commits": 2,
+    "additions": 40,
+    "deletions": 5,
+    "changed_files": 3,
+    "author_association": "MEMBER",
+    "head": {
+      "label": "acme:feature",
+      "ref": "feature",
+      "sha": "{{sha:alpha_pr11_head}}",
+      "user": {
+        "login": "acme",
+        "id": 900,
+        "node_id": "O_900",
+        "type": "Organization",
+        "site_admin": false,
+        "url": "https://api.github.com/users/acme",
+        "html_url": "https://github.com/acme"
+      },
+      "repo": {
+        "id": 1001,
+        "node_id": "R_1001",
+        "name": "alpha",
+        "full_name": "acme/alpha",
+        "private": true,
+        "owner": {
+          "login": "acme",
+          "id": 900,
+          "node_id": "O_900",
+          "type": "Organization",
+          "site_admin": false,
+          "url": "https://api.github.com/users/acme",
+          "html_url": "https://github.com/acme"
+        },
+        "html_url": "https://github.com/acme/alpha",
+        "url": "https://api.github.com/repos/acme/alpha",
+        "fork": false,
+        "archived": false,
+        "disabled": false,
+        "default_branch": "main",
+        "created_at": "2026-01-10T09:00:00Z",
+        "updated_at": "2026-11-20T10:00:00Z",
+        "pushed_at": "2026-11-20T10:00:00Z"
+      }
+    },
+    "base": {
+      "label": "acme:main",
+      "ref": "main",
+      "sha": "{{sha:alpha_pr11_base}}",
+      "user": {
+        "login": "acme",
+        "id": 900,
+        "node_id": "O_900",
+        "type": "Organization",
+        "site_admin": false,
+        "url": "https://api.github.com/users/acme",
+        "html_url": "https://github.com/acme"
+      },
+      "repo": {
+        "id": 1001,
+        "node_id": "R_1001",
+        "name": "alpha",
+        "full_name": "acme/alpha",
+        "private": true,
+        "owner": {
+          "login": "acme",
+          "id": 900,
+          "node_id": "O_900",
+          "type": "Organization",
+          "site_admin": false,
+          "url": "https://api.github.com/users/acme",
+          "html_url": "https://github.com/acme"
+        },
+        "html_url": "https://github.com/acme/alpha",
+        "url": "https://api.github.com/repos/acme/alpha",
+        "fork": false,
+        "archived": false,
+        "disabled": false,
+        "default_branch": "main",
+        "created_at": "2026-01-10T09:00:00Z",
+        "updated_at": "2026-11-20T10:00:00Z",
+        "pushed_at": "2026-11-20T10:00:00Z"
+      }
+    }
+  },
+  "repository": {
+    "id": 1001,
+    "node_id": "R_1001",
+    "name": "alpha",
+    "full_name": "acme/alpha",
+    "private": true,
+    "owner": {
+      "login": "acme",
+      "id": 900,
+      "node_id": "O_900",
+      "type": "Organization",
+      "site_admin": false,
+      "url": "https://api.github.com/users/acme",
+      "html_url": "https://github.com/acme"
+    },
+    "html_url": "https://github.com/acme/alpha",
+    "url": "https://api.github.com/repos/acme/alpha",
+    "fork": false,
+    "archived": false,
+    "disabled": false,
+    "default_branch": "main",
+    "created_at": "2026-01-10T09:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z",
+    "pushed_at": "2026-11-20T10:00:00Z"
+  },
+  "organization": {
+    "login": "acme",
+    "id": 900,
+    "node_id": "O_900",
+    "type": "Organization",
+    "site_admin": false,
+    "url": "https://api.github.com/users/acme",
+    "html_url": "https://github.com/acme"
+  },
+  "sender": {
+    "login": "alice",
+    "id": 501,
+    "node_id": "U_501",
+    "type": "User",
+    "site_admin": false,
+    "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+    "html_url": "https://github.com/alice",
+    "url": "https://api.github.com/users/alice"
+  },
+  "installation": {
+    "id": 7001,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNzAwMQ=="
+  }
+}

@@ -1,0 +1,98 @@
+{{/*
+One HTTPS listener, no HTTP listener (NFR-012). Routing as in 03 section 1 and 09 section 10 F1, G33: /v1/otlp goes to the api by default
+(OTLP ingest proxy) and to the collector, with the prefix stripped, in oidc and shared mode (OTL-021). /internal/* is never routed.
+*/}}
+{{- $host := (urlParse (required "publicBaseUrl is required" .Values.publicBaseUrl)).host }}
+{{- $azure := eq .Values.gateway.className "azure-alb-external" }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gitai
+  labels:
+    {{- include "gitai.labels" (dict "ctx" . "name" "gateway") | nindent 4 }}
+  {{- if $azure }}
+  annotations:
+    alb.networking.azure.io/alb-id: {{ required "gateway.albId is required" .Values.gateway.albId | quote }}
+  {{- end }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  {{- if $azure }}
+  addresses:
+    - type: alb.networking.azure.io/alb-frontend
+      value: {{ .Values.gateway.frontendName | quote }}
+  {{- end }}
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: {{ $host | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - { name: gitai-tls }
+      allowedRoutes:
+        namespaces: { from: Same }
+{{- if $azure }}
+---
+apiVersion: alb.networking.azure.io/v1
+kind: WebApplicationFirewallPolicy
+metadata:
+  name: gitai
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: gitai
+  webApplicationFirewall:
+    id: {{ required "gateway.wafPolicyId is required" .Values.gateway.wafPolicyId | quote }}
+{{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+spec:
+  parentRefs: [{ name: gitai }]
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches:
+        {{- range list "/worker" "/api" "/hooks" "/v1" "/auth" "/.well-known" "/downloads" }}
+        - path: { type: PathPrefix, value: {{ . }} }
+        {{- end }}
+        {{- if eq .Values.otel.authenticator "proxy" }}
+        - path: { type: PathPrefix, value: /v1/otlp }
+        {{- end }}
+        # liveness only: the body is a fixed {"status":"ok"}. /readyz is deliberately not routed: on failure it names the unreachable
+        # stores (postgres, clickhouse, blob) and every call probes all three, so it is not for an unauthenticated public listener.
+        - path: { type: Exact, value: /healthz }
+      backendRefs: [{ name: api, port: 8080 }]
+{{- if ne .Values.otel.authenticator "proxy" }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: otlp
+spec:
+  parentRefs: [{ name: gitai }]
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /v1/otlp }
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: { type: ReplacePrefixMatch, replacePrefixMatch: / }
+      backendRefs: [{ name: otel-collector, port: 4318 }]
+{{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+spec:
+  parentRefs: [{ name: gitai }]
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs: [{ name: web, port: 3000 }]

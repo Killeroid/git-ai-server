@@ -1,0 +1,13 @@
+.code {
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 9vw, 2.5rem);
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  margin: 8px 0 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

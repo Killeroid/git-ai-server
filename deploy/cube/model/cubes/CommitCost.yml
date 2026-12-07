@@ -1,0 +1,150 @@
+# Owned by T35F1. Cost allocated to commits and pull requests (T50: `fact_commit_cost`, written by `cost_allocation`):
+# M34 cost per commit, M35 cost and tokens per PR, M36 average cost and M37 average tokens per merged PR (all
+# API-equivalent). Two kinds of rows (`src`): one per allocation row (commit, session and model; `cost`), and one per merged
+# PR (`pr`, cost 0) so a merged PR that cost nothing still counts in the M36 and M37 denominators ("4 merged PRs costing 10,
+# 20, 0 and 30 USD: M36 is 15", SPECS MET-049). `has_cost` is 1 on the first kind; queryRewrite adds `has_cost = 1` when a
+# query names a cost-grain dimension (agent, model, session_id, commit_sha, commit_time), because a PR with no allocation
+# row has no agent, model or commit. A PR is merged when `fact_pr.state = 'merged'`. M36 and M37 are NULL, never 0, when no
+# merged PR is in the slice.
+# Team: a row with a PR is cut by the PR author's team (the cost and the PR count of a team cut use the same team, so M36 and
+# M37 numerator and denominator agree: a PR is counted once, in its author's team, with all of its cost); a row with no PR by
+# the person below. A person-level cut is by the person who incurred the cost, not the team person.
+# Person: the person who incurred the cost (the session's person in `fact_session_cost`), else the commit's author; a PR row
+# has the PR's author. `person_id` and `session_id` are person-level (cube.js OWN_MEMBER and SESSION_GRAIN_MEMBERS). Rows are
+# repeated once per reported team of that person; queryRewrite filters `first_team_row` when no team dimension is used.
+cubes:
+  - name: CommitCost
+    title: Commit and PR cost (API-equivalent)
+    sql: |
+      SELECT y.*, ifNull(sc.scope_roots, '') AS scope_roots
+      FROM (
+        SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+               if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+        FROM (
+          SELECT 'cost' AS src, toUInt8(1) AS has_cost, c.org_id AS org_id, c.repo_id AS repo_id, c.commit_sha AS commit_sha,
+                 c.pr_id AS pr_id, c.session_key AS session_key, c.model AS model, c.cost_usd AS cost_usd,
+                 toUInt64(c.tokens) AS tokens, ifNull(s.tool, '') AS agent,
+                 ifNull(s.person_id, rc.author_person_id) AS person_id, ifNull(p.state, '') AS pr_state,
+                 nullIf(p.merged_at, toDateTime64(0, 3, 'UTC')) AS merged_at,
+                 nullIf(rc.landed_at, toDateTime64(0, 3, 'UTC')) AS commit_time,
+                 ifNull(p.author_person_id, ifNull(s.person_id, rc.author_person_id)) AS team_person_id
+          FROM (SELECT org_id, repo_id, commit_sha, pr_id, session_key, model, cost_usd, tokens FROM fact_commit_cost FINAL) AS c
+          LEFT JOIN (SELECT org_id, session_key, model, any(tool) AS tool, anyIf(person_id, isNotNull(person_id)) AS person_id
+                     FROM fact_session_cost FINAL GROUP BY org_id, session_key, model) AS s
+            ON s.org_id = c.org_id AND s.session_key = c.session_key AND s.model = c.model
+          LEFT JOIN (SELECT org_id, pr_id, state, merged_at, author_person_id FROM fact_pr FINAL) AS p
+            ON p.org_id = c.org_id AND p.pr_id = c.pr_id
+          LEFT JOIN (SELECT org_id, repo_id, commit_sha, author_person_id, landed_at FROM repo_commits FINAL WHERE is_deleted = 0) AS rc
+            ON rc.org_id = c.org_id AND rc.repo_id = c.repo_id AND rc.commit_sha = c.commit_sha
+          UNION ALL
+          SELECT 'pr', toUInt8(0), p.org_id, p.repo_id, '', CAST(p.pr_id AS Nullable(UUID)), '', '', toFloat64(0), toUInt64(0), '',
+                 p.author_person_id, p.state, nullIf(p.merged_at, toDateTime64(0, 3, 'UTC')),
+                 CAST(NULL AS Nullable(DateTime64(3, 'UTC'))), p.author_person_id
+          FROM fact_pr AS p FINAL
+          WHERE p.state = 'merged'
+        ) AS x
+        LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+          ON t.org_id = x.org_id AND t.person_id = x.team_person_id
+      ) AS y
+      LEFT JOIN (
+        SELECT s.org_id AS sc_org, s.person_id AS sc_person, arrayStringConcat(groupArray(toString(s.root_team_id)), ',') AS scope_roots
+        FROM v_team_subtree AS s
+        INNER JOIN (SELECT org_id AS big_org, root_team_id AS big_root FROM v_team_subtree GROUP BY org_id, root_team_id
+                    HAVING count() >= toUInt32({SECURITY_CONTEXT.scope_min_team_size.unsafeValue("x")})) AS big
+          ON big.big_org = s.org_id AND big.big_root = s.root_team_id
+        GROUP BY s.org_id, s.person_id
+      ) AS sc ON sc.sc_org = y.org_id AND sc.sc_person = y.team_person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', toString(repo_id), '|', commit_sha, '|', ifNull(toString(pr_id), ''), '|', session_key, '|', model, '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: has_cost
+        sql: has_cost
+        type: number
+        public: false
+      - name: repo_id
+        sql: toString(repo_id)
+        type: string
+      - name: pr_id
+        sql: "ifNull(toString(pr_id), '')"
+        type: string
+      - name: commit_sha
+        sql: commit_sha
+        type: string
+      - name: session_id
+        sql: session_key
+        type: string
+        title: Session
+      - name: agent
+        sql: agent
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: scope_team_id
+        sql: scope_roots
+        type: string
+        title: Team and sub-teams (filter only, operator contains)
+        description: The ids of the teams (and their ancestors) of the person the cost belongs to, for a team page filter `contains [team id]`. Only teams with at least scope_min_team_size members appear, so a small team cannot be probed (PRV-009).
+        meta:
+          filter_only: true
+      - name: merged_at
+        sql: merged_at
+        type: time
+        title: PR merged
+      - name: commit_time
+        sql: commit_time
+        type: time
+        title: Commit landed
+      - name: person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        meta:
+          person_level: true
+    measures:
+      - name: commit_cost
+        title: Cost per commit (API-equivalent)
+        sql: "sumIf(cost_usd, src = 'cost')"
+        type: number
+        meta:
+          metric_id: M34
+      - name: pr_cost
+        title: Cost per PR (API-equivalent)
+        sql: "sumIf(cost_usd, src = 'cost' AND isNotNull(pr_id))"
+        type: number
+        meta:
+          metric_id: M35
+      - name: pr_tokens
+        title: Tokens per PR
+        sql: "sumIf(tokens, src = 'cost' AND isNotNull(pr_id))"
+        type: number
+        meta:
+          metric_id: M35
+      - name: avg_cost_per_merged_pr
+        title: Average cost per merged PR (API-equivalent)
+        sql: "sumIf(cost_usd, pr_state = 'merged') / nullIf(uniqExactIf(pr_id, pr_state = 'merged'), 0)"
+        type: number
+        meta:
+          metric_id: M36
+      - name: avg_tokens_per_merged_pr
+        title: Average tokens per merged PR
+        sql: "sumIf(tokens, pr_state = 'merged') / nullIf(uniqExactIf(pr_id, pr_state = 'merged'), 0)"
+        type: number
+        meta:
+          metric_id: M37

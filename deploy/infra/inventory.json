@@ -1,0 +1,1149 @@
+{
+  "resources": [
+    {
+      "key": "resource_group",
+      "bicep_type": "Microsoft.Resources/resourceGroups",
+      "terraform_type": "azurerm_resource_group",
+      "name": "rg-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "route_table",
+      "bicep_type": "Microsoft.Network/routeTables",
+      "terraform_type": "azurerm_route_table",
+      "name": "rt-aks-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.routes[name=default-to-firewall].properties.addressPrefix": "0.0.0.0/0",
+        "properties.routes[name=default-to-firewall].properties.nextHopType": "VirtualAppliance",
+        "properties.routes[name=default-to-firewall].properties.nextHopIpAddress": "10.40.19.4"
+      }
+    },
+    {
+      "key": "nsg_aks_nodes",
+      "bicep_type": "Microsoft.Network/networkSecurityGroups",
+      "terraform_type": "azurerm_network_security_group",
+      "name": "nsg-aks-nodes-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.securityRules[name=allow-cube-sql-bi].properties.destinationPortRange": "15432",
+        "properties.securityRules[name=allow-cube-sql-bi].properties.access": "Allow",
+        "properties.securityRules[name=deny-cube-sql-other].properties.access": "Deny"
+      }
+    },
+    {
+      "key": "vnet",
+      "bicep_type": "Microsoft.Network/virtualNetworks",
+      "terraform_type": "azurerm_virtual_network",
+      "name": "vnet-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.addressSpace.addressPrefixes": [
+          "10.40.0.0/16"
+        ],
+        "properties.subnets[name=aks-nodes].properties.addressPrefix": "10.40.0.0/20",
+        "properties.subnets[name=aks-api].properties.addressPrefix": "10.40.16.0/24",
+        "properties.subnets[name=private-endpoints].properties.addressPrefix": "10.40.17.0/24",
+        "properties.subnets[name=agc].properties.addressPrefix": "10.40.18.0/24",
+        "properties.subnets[name=AzureFirewallSubnet].properties.addressPrefix": "10.40.19.0/26",
+        "properties.subnets[name=AzureFirewallManagementSubnet].properties.addressPrefix": "10.40.19.64/26",
+        "properties.subnets[name=agc].properties.delegations[name=agc].properties.serviceName": "Microsoft.ServiceNetworking/trafficControllers",
+        "properties.subnets[name=private-endpoints].properties.privateEndpointNetworkPolicies": "Disabled"
+      }
+    },
+    {
+      "key": "dns_zone_postgres",
+      "bicep_type": "Microsoft.Network/privateDnsZones",
+      "terraform_type": "azurerm_private_dns_zone",
+      "name": "privatelink.postgres.database.azure.com",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "dns_zone_blob",
+      "bicep_type": "Microsoft.Network/privateDnsZones",
+      "terraform_type": "azurerm_private_dns_zone",
+      "name": "privatelink.blob.core.windows.net",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "dns_zone_vault",
+      "bicep_type": "Microsoft.Network/privateDnsZones",
+      "terraform_type": "azurerm_private_dns_zone",
+      "name": "privatelink.vaultcore.azure.net",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "dns_zone_acr",
+      "bicep_type": "Microsoft.Network/privateDnsZones",
+      "terraform_type": "azurerm_private_dns_zone",
+      "name": "privatelink.azurecr.io",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "dns_link_postgres",
+      "bicep_type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "terraform_type": "azurerm_private_dns_zone_virtual_network_link",
+      "name": "privatelink.postgres.database.azure.com/link-gitai",
+      "sku": null,
+      "settings": {
+        "properties.registrationEnabled": false
+      }
+    },
+    {
+      "key": "dns_link_blob",
+      "bicep_type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "terraform_type": "azurerm_private_dns_zone_virtual_network_link",
+      "name": "privatelink.blob.core.windows.net/link-gitai",
+      "sku": null,
+      "settings": {
+        "properties.registrationEnabled": false
+      }
+    },
+    {
+      "key": "dns_link_vault",
+      "bicep_type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "terraform_type": "azurerm_private_dns_zone_virtual_network_link",
+      "name": "privatelink.vaultcore.azure.net/link-gitai",
+      "sku": null,
+      "settings": {
+        "properties.registrationEnabled": false
+      }
+    },
+    {
+      "key": "dns_link_acr",
+      "bicep_type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "terraform_type": "azurerm_private_dns_zone_virtual_network_link",
+      "name": "privatelink.azurecr.io/link-gitai",
+      "sku": null,
+      "settings": {
+        "properties.registrationEnabled": false
+      }
+    },
+    {
+      "key": "log_analytics",
+      "bicep_type": "Microsoft.OperationalInsights/workspaces",
+      "terraform_type": "azurerm_log_analytics_workspace",
+      "name": "log-gitai-{env}",
+      "sku": "PerGB2018",
+      "settings": {
+        "properties.retentionInDays": 30
+      }
+    },
+    {
+      "key": "dcr_container_insights",
+      "bicep_type": "Microsoft.Insights/dataCollectionRules",
+      "terraform_type": "azurerm_monitor_data_collection_rule",
+      "name": "dcr-containerinsights-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "kind": "Linux"
+      }
+    },
+    {
+      "key": "action_group",
+      "bicep_type": "Microsoft.Insights/actionGroups",
+      "terraform_type": "azurerm_monitor_action_group",
+      "name": "ag-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "alert_clickhouse_disk",
+      "bicep_type": "Microsoft.Insights/scheduledQueryRules",
+      "terraform_type": "azurerm_monitor_scheduled_query_rules_alert_v2",
+      "name": "alert-clickhouse-disk-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.evaluationFrequency": "PT15M"
+      }
+    },
+    {
+      "key": "alert_failed_jobs",
+      "bicep_type": "Microsoft.Insights/scheduledQueryRules",
+      "terraform_type": "azurerm_monitor_scheduled_query_rules_alert_v2",
+      "name": "alert-failed-jobs-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.evaluationFrequency": "PT15M"
+      }
+    },
+    {
+      "key": "alert_secret_near_expiry",
+      "bicep_type": "Microsoft.Insights/scheduledQueryRules",
+      "terraform_type": "azurerm_monitor_scheduled_query_rules_alert_v2",
+      "name": "alert-secret-near-expiry-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.evaluationFrequency": "PT15M"
+      }
+    },
+    {
+      "key": "storage_account",
+      "bicep_type": "Microsoft.Storage/storageAccounts",
+      "terraform_type": "azurerm_storage_account",
+      "name": "stgitai{env}{suffix}",
+      "sku": "Standard_ZRS",
+      "settings": {
+        "kind": "StorageV2",
+        "properties.isHnsEnabled": false,
+        "properties.allowBlobPublicAccess": false,
+        "properties.publicNetworkAccess": "Disabled",
+        "properties.minimumTlsVersion": "TLS1_2"
+      }
+    },
+    {
+      "key": "storage_blob_service",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices",
+      "terraform_type": "azurerm_storage_account",
+      "name": "stgitai{env}{suffix}/default",
+      "sku": null,
+      "settings": {
+        "properties.deleteRetentionPolicy.days": 14,
+        "properties.containerDeleteRetentionPolicy.days": 14
+      }
+    },
+    {
+      "key": "storage_container_raw",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "terraform_type": "azurerm_storage_container",
+      "name": "stgitai{env}{suffix}/default/raw",
+      "sku": null,
+      "settings": {
+        "properties.publicAccess": "None"
+      }
+    },
+    {
+      "key": "storage_container_cas",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "terraform_type": "azurerm_storage_container",
+      "name": "stgitai{env}{suffix}/default/cas",
+      "sku": null,
+      "settings": {
+        "properties.publicAccess": "None"
+      }
+    },
+    {
+      "key": "storage_container_backups",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "terraform_type": "azurerm_storage_container",
+      "name": "stgitai{env}{suffix}/default/backups",
+      "sku": null,
+      "settings": {
+        "properties.publicAccess": "None"
+      }
+    },
+    {
+      "key": "storage_container_downloads",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "terraform_type": "azurerm_storage_container",
+      "name": "stgitai{env}{suffix}/default/downloads",
+      "sku": null,
+      "settings": {
+        "properties.publicAccess": "None"
+      }
+    },
+    {
+      "key": "storage_container_cache",
+      "bicep_type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "terraform_type": "azurerm_storage_container",
+      "name": "stgitai{env}{suffix}/default/cache",
+      "sku": null,
+      "settings": {
+        "properties.publicAccess": "None"
+      }
+    },
+    {
+      "key": "storage_lifecycle",
+      "bicep_type": "Microsoft.Storage/storageAccounts/managementPolicies",
+      "terraform_type": "azurerm_storage_management_policy",
+      "name": "stgitai{env}{suffix}/default",
+      "sku": null,
+      "settings": {
+        "properties.policy.rules[name=raw-35d-0-7].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan": 35,
+        "properties.policy.rules[name=raw-35d-8-f].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan": 35,
+        "properties.policy.rules[name=cache-30d].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan": 30,
+        "properties.policy.rules[name=clickhouse-backups-30d].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan": 30
+      }
+    },
+    {
+      "key": "private_endpoint_blob",
+      "bicep_type": "Microsoft.Network/privateEndpoints",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-blob-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_dns_zone_group_blob",
+      "bicep_type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-blob-gitai-{env}/default",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_endpoint_kv",
+      "bicep_type": "Microsoft.Network/privateEndpoints",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-kv-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_dns_zone_group_kv",
+      "bicep_type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-kv-gitai-{env}/default",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_endpoint_acr",
+      "bicep_type": "Microsoft.Network/privateEndpoints",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-acr-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_dns_zone_group_acr",
+      "bicep_type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-acr-gitai-{env}/default",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_endpoint_postgres",
+      "bicep_type": "Microsoft.Network/privateEndpoints",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-psql-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "private_dns_zone_group_postgres",
+      "bicep_type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+      "terraform_type": "azurerm_private_endpoint",
+      "name": "pe-psql-gitai-{env}/default",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "key_vault",
+      "bicep_type": "Microsoft.KeyVault/vaults",
+      "terraform_type": "azurerm_key_vault",
+      "name": "kv-gitai-{env}-{suffix}",
+      "sku": {
+        "family": "A",
+        "name": "standard"
+      },
+      "settings": {
+        "properties.enableRbacAuthorization": true,
+        "properties.enablePurgeProtection": true,
+        "properties.softDeleteRetentionInDays": 90,
+        "properties.publicNetworkAccess": "Disabled"
+      }
+    },
+    {
+      "key": "diag_key_vault",
+      "bicep_type": "Microsoft.Insights/diagnosticSettings",
+      "terraform_type": "azurerm_monitor_diagnostic_setting",
+      "name": "diag-kv-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.logAnalyticsDestinationType": "Dedicated"
+      }
+    },
+    {
+      "key": "firewall_pip_data",
+      "bicep_type": "Microsoft.Network/publicIPAddresses",
+      "terraform_type": "azurerm_public_ip",
+      "name": "pip-afw-gitai-{env}",
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "settings": {
+        "properties.publicIPAllocationMethod": "Static"
+      }
+    },
+    {
+      "key": "firewall_pip_management",
+      "bicep_type": "Microsoft.Network/publicIPAddresses",
+      "terraform_type": "azurerm_public_ip",
+      "name": "pip-afw-mgmt-gitai-{env}",
+      "sku": {
+        "name": "Standard",
+        "tier": "Regional"
+      },
+      "settings": {
+        "properties.publicIPAllocationMethod": "Static"
+      }
+    },
+    {
+      "key": "firewall_policy",
+      "bicep_type": "Microsoft.Network/firewallPolicies",
+      "terraform_type": "azurerm_firewall_policy",
+      "name": "afwp-gitai-{env}",
+      "sku": {
+        "tier": "Basic"
+      },
+      "settings": {
+        "properties.dnsSettings.enableProxy": true
+      }
+    },
+    {
+      "key": "firewall_rules",
+      "bicep_type": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
+      "terraform_type": "azurerm_firewall_policy_rule_collection_group",
+      "name": "afwp-gitai-{env}/gitai-egress",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "firewall",
+      "bicep_type": "Microsoft.Network/azureFirewalls",
+      "terraform_type": "azurerm_firewall",
+      "name": "afw-gitai-{env}",
+      "sku": {
+        "name": "AZFW_VNet",
+        "tier": "Basic"
+      },
+      "settings": {}
+    },
+    {
+      "key": "diag_firewall",
+      "bicep_type": "Microsoft.Insights/diagnosticSettings",
+      "terraform_type": "azurerm_monitor_diagnostic_setting",
+      "name": "diag-afw-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.logAnalyticsDestinationType": "Dedicated"
+      }
+    },
+    {
+      "key": "identity_aks",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-aks",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "aks",
+      "bicep_type": "Microsoft.ContainerService/managedClusters",
+      "terraform_type": "azurerm_kubernetes_cluster",
+      "name": "aks-gitai-{env}",
+      "sku": {
+        "name": "Base",
+        "tier": "Standard"
+      },
+      "settings": {
+        "properties.kubernetesVersion": "1.31",
+        "properties.disableLocalAccounts": true,
+        "properties.aadProfile.managed": true,
+        "properties.aadProfile.enableAzureRBAC": true,
+        "properties.oidcIssuerProfile.enabled": true,
+        "properties.securityProfile.workloadIdentity.enabled": true,
+        "properties.networkProfile.networkPlugin": "azure",
+        "properties.networkProfile.networkPluginMode": "overlay",
+        "properties.networkProfile.networkPolicy": "azure",
+        "properties.networkProfile.outboundType": "userDefinedRouting",
+        "properties.addonProfiles.azureKeyvaultSecretsProvider.enabled": true,
+        "properties.addonProfiles.omsagent.enabled": true,
+        "properties.agentPoolProfiles[name=app].vmSize": "Standard_D4ds_v5",
+        "properties.agentPoolProfiles[name=app].count": 2,
+        "properties.agentPoolProfiles[name=app].mode": "System",
+        "properties.agentPoolProfiles[name=app].availabilityZones": [
+          "1",
+          "2",
+          "3"
+        ],
+        "properties.agentPoolProfiles[name=app].enableAutoScaling": false,
+        "properties.agentPoolProfiles[name=clickhouse].vmSize": "Standard_E8ds_v5",
+        "properties.agentPoolProfiles[name=clickhouse].count": 1,
+        "properties.agentPoolProfiles[name=clickhouse].mode": "User",
+        "properties.agentPoolProfiles[name=clickhouse].nodeTaints": [
+          "dedicated=clickhouse:NoSchedule"
+        ],
+        "properties.agentPoolProfiles[name=clickhouse].nodeLabels": {
+          "pool": "clickhouse"
+        },
+        "properties.agentPoolProfiles[name=api].vmSize": "Standard_D4ds_v5",
+        "properties.agentPoolProfiles[name=api].count": 2,
+        "properties.agentPoolProfiles[name=api].mode": "User",
+        "properties.agentPoolProfiles[name=api].nodeTaints": [
+          "gitai/api=true:NoSchedule"
+        ],
+        "properties.agentPoolProfiles[name=api].nodeLabels": {
+          "pool": "api"
+        }
+      }
+    },
+    {
+      "key": "aks_container_insights",
+      "bicep_type": "Microsoft.Insights/dataCollectionRuleAssociations",
+      "terraform_type": "azurerm_monitor_data_collection_rule_association",
+      "name": "ContainerInsightsExtension",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "acr",
+      "bicep_type": "Microsoft.ContainerRegistry/registries",
+      "terraform_type": "azurerm_container_registry",
+      "name": "acrgitai{env}{suffix}",
+      "sku": "Premium",
+      "settings": {
+        "properties.adminUserEnabled": false,
+        "properties.publicNetworkAccess": "Disabled"
+      }
+    },
+    {
+      "key": "postgres",
+      "bicep_type": "Microsoft.DBforPostgreSQL/flexibleServers",
+      "terraform_type": "azurerm_postgresql_flexible_server",
+      "name": "psql-gitai-{env}-{suffix}",
+      "sku": {
+        "name": "Standard_D2ds_v5",
+        "tier": "GeneralPurpose"
+      },
+      "settings": {
+        "properties.version": "16",
+        "properties.storage.storageSizeGB": 128,
+        "properties.storage.autoGrow": "Enabled",
+        "properties.highAvailability.mode": "ZoneRedundant",
+        "properties.backup.backupRetentionDays": 35,
+        "properties.backup.geoRedundantBackup": "Disabled",
+        "properties.network.publicNetworkAccess": "Disabled",
+        "properties.authConfig.activeDirectoryAuth": "Enabled",
+        "properties.authConfig.passwordAuth": "Enabled"
+      }
+    },
+    {
+      "key": "postgres_database",
+      "bicep_type": "Microsoft.DBforPostgreSQL/flexibleServers/databases",
+      "terraform_type": "azurerm_postgresql_flexible_server_database",
+      "name": "psql-gitai-{env}-{suffix}/gitai",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "identity_api",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-api",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_worker",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-worker",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_web",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-web",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_cube",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-cube",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_otel",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-otel",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_clickhouse_backup",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-clickhouse-backup",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_migrate",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-migrate",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "identity_alb",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-alb",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "federation_api",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-api/fic-gitai-api",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-api",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_worker",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-worker/fic-gitai-worker",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-worker",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_web",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-web/fic-gitai-web",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-web",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_cube",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-cube/fic-gitai-cube",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-cube",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_otel",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-otel/fic-gitai-otel",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-otel",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_clickhouse_backup",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-clickhouse-backup/fic-clickhouse-backup",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:clickhouse-backup",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_migrate",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-migrate/fic-gitai-migrate",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-migrate",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "federation_alb",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-alb/fic-alb-controller-sa",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:azure-alb-system:alb-controller-sa",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "role_aks_network_contributor",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4d97b98b-1d4f-4787-a291-c67834d212e7",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_acr_pull_kubelet",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:7f951dda-4ed3-4680-a7ca-43fe172d538d",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_blob_api",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_blob_worker",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_blob_backup_container",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_kv_api",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_worker",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_web",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_cube",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_otel",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_clickhouse_backup",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringNotEqualsIgnoreCase 'clickhouse-admin-password'"
+      }
+    },
+    {
+      "key": "role_kv_migrate",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "identity_clickhouse",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "terraform_type": "azurerm_user_assigned_identity",
+      "name": "id-gitai-clickhouse",
+      "sku": null,
+      "settings": {
+        "tags.app": "gitai"
+      }
+    },
+    {
+      "key": "federation_clickhouse",
+      "bicep_type": "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials",
+      "terraform_type": "azurerm_federated_identity_credential",
+      "name": "id-gitai-clickhouse/fic-gitai-clickhouse",
+      "sku": null,
+      "settings": {
+        "properties.subject": "system:serviceaccount:gitai:gitai-clickhouse",
+        "properties.audiences": [
+          "api://AzureADTokenExchange"
+        ]
+      }
+    },
+    {
+      "key": "role_kv_clickhouse",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4633458b-17de-408a-b874-0445c86b69e6",
+        "properties.principalType": "ServicePrincipal",
+        "properties.condition": "contains:StringEqualsIgnoreCase 'clickhouse-cube-password') OR (@Resource[Microsoft.KeyVault/vaults/secrets:name] StringEqualsIgnoreCase 'clickhouse-backup-password'"
+      }
+    },
+    {
+      "key": "role_alb_configuration_manager",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:fbc52c3f-28ad-4303-a892-8a056630b8f1",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_alb_subnet_network_contributor",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:4d97b98b-1d4f-4787-a291-c67834d212e7",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "role_alb_node_group_reader",
+      "bicep_type": "Microsoft.Authorization/roleAssignments",
+      "terraform_type": "azurerm_role_assignment",
+      "name": "*",
+      "sku": null,
+      "settings": {
+        "properties.roleDefinitionId": "contains:acdd72a7-3385-48ef-bd42-f606fba81ae7",
+        "properties.principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "key": "alb",
+      "bicep_type": "Microsoft.ServiceNetworking/trafficControllers",
+      "terraform_type": "azurerm_application_load_balancer",
+      "name": "alb-gitai-{env}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "alb_frontend",
+      "bicep_type": "Microsoft.ServiceNetworking/trafficControllers/frontends",
+      "terraform_type": "azurerm_application_load_balancer_frontend",
+      "name": "alb-gitai-{env}/fe-gitai",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "alb_association",
+      "bicep_type": "Microsoft.ServiceNetworking/trafficControllers/associations",
+      "terraform_type": "azurerm_application_load_balancer_subnet_association",
+      "name": "alb-gitai-{env}/assoc-gitai",
+      "sku": null,
+      "settings": {
+        "properties.associationType": "subnets"
+      }
+    },
+    {
+      "key": "waf_policy",
+      "bicep_type": "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies",
+      "terraform_type": "azapi_resource",
+      "name": "waf-gitai-{env}",
+      "sku": null,
+      "settings": {
+        "properties.policySettings.mode": "Prevention",
+        "properties.policySettings.state": "Enabled",
+        "properties.managedRules.managedRuleSets[ruleSetType=Microsoft_DefaultRuleSet].ruleSetVersion": "2.1"
+      }
+    },
+    {
+      "key": "email_service",
+      "bicep_type": "Microsoft.Communication/emailServices",
+      "terraform_type": "azurerm_email_communication_service",
+      "name": "email-gitai-{env}-{suffix}",
+      "sku": null,
+      "settings": {}
+    },
+    {
+      "key": "email_domain",
+      "bicep_type": "Microsoft.Communication/emailServices/domains",
+      "terraform_type": "azurerm_email_communication_service_domain",
+      "name": "email-gitai-{env}-{suffix}/AzureManagedDomain",
+      "sku": null,
+      "settings": {
+        "properties.domainManagement": "AzureManaged"
+      }
+    },
+    {
+      "key": "communication_service",
+      "bicep_type": "Microsoft.Communication/communicationServices",
+      "terraform_type": "azurerm_communication_service",
+      "name": "acs-gitai-{env}-{suffix}",
+      "sku": null,
+      "settings": {}
+    }
+  ],
+  "firewall": {
+    "application_rules": [
+      {
+        "name": "github",
+        "fqdns": [
+          "github.com",
+          "api.github.com",
+          "codeload.github.com",
+          "*.githubusercontent.com"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "microsoft-identity",
+        "fqdns": [
+          "login.microsoftonline.com",
+          "graph.microsoft.com"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "azure-monitor",
+        "fqdns": [
+          "*.ods.opinsights.azure.com",
+          "*.oms.opinsights.azure.com",
+          "*.monitoring.azure.com",
+          "*.handler.control.monitoring.azure.com"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "aks",
+        "fqdn_tags": [
+          "AzureKubernetesService"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "public-host",
+        "fqdns": [
+          "{public_host}"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "api-any-https",
+        "fqdns": [
+          "*"
+        ],
+        "port": 443,
+        "sources": [
+          "aks-api"
+        ]
+      }
+    ],
+    "network_rules": [
+      {
+        "name": "aks-tcp",
+        "destinations": [
+          "AzureCloud.{location}"
+        ],
+        "protocol": "TCP",
+        "ports": [
+          443,
+          9000
+        ],
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "aks-udp",
+        "destinations": [
+          "AzureCloud.{location}"
+        ],
+        "protocol": "UDP",
+        "ports": [
+          1194
+        ],
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "ntp",
+        "destinations": [
+          "ntp.ubuntu.com"
+        ],
+        "protocol": "UDP",
+        "ports": [
+          123
+        ],
+        "sources": [
+          "aks-nodes",
+          "aks-api"
+        ]
+      },
+      {
+        "name": "api-smtp",
+        "destinations": [
+          "smtp.azurecomm.net"
+        ],
+        "protocol": "TCP",
+        "ports": [
+          587
+        ],
+        "sources": [
+          "aks-api"
+        ]
+      }
+    ]
+  },
+  "outputs": [
+    "aks_name",
+    "oidc_issuer_url",
+    "identity_client_ids",
+    "key_vault_uri",
+    "storage_account_url",
+    "postgres_fqdn",
+    "acr_login_server",
+    "firewall_public_ip",
+    "waf_policy_id",
+    "alb_id",
+    "smtp_sender_domain"
+  ],
+  "waf": {
+    "policy_resource": "waf_policy",
+    "rule_set": "Microsoft_DefaultRuleSet 2.1",
+    "mode": "Prevention",
+    "paranoia_level": 1,
+    "anomaly_threshold_inbound": 5,
+    "anomaly_threshold_outbound": 4,
+    "note": "Azure DRS 2.1 exposes no paranoia or threshold setting: it scores anomalies with inbound threshold 5 and outbound 4 at the equivalent of paranoia level 1, the values compose's waf profile uses.",
+    "exclusions": []
+  }
+}

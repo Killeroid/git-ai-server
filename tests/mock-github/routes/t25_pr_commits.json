@@ -1,0 +1,25 @@
+{
+  "method": "GET",
+  "path": "/repos/{owner}/{repo}/pulls/{n}/commits",
+  "status": 200,
+  "body": [
+    {
+      "sha": "a25a25a25a25a25a25a25a25a25a25a25a25a25a",
+      "commit": {
+        "author": { "name": "Alice", "email": "Alice@Acme.example", "date": "2026-11-19T09:00:00Z" },
+        "committer": { "name": "Alice", "email": "alice@acme.example", "date": "2026-11-19T09:00:00Z" },
+        "message": "Start login flow\n\nFixture commit one of pull request {n}"
+      },
+      "parents": []
+    },
+    {
+      "sha": "b25b25b25b25b25b25b25b25b25b25b25b25b25b",
+      "commit": {
+        "author": { "name": "Alice", "email": "alice@acme.example", "date": "2026-11-19T10:00:00Z" },
+        "committer": { "name": "Alice", "email": "alice@acme.example", "date": "2026-11-19T10:00:00Z" },
+        "message": "Add login form"
+      },
+      "parents": [{ "sha": "a25a25a25a25a25a25a25a25a25a25a25a25a25a" }]
+    }
+  ]
+}

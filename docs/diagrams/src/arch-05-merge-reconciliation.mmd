@@ -1,0 +1,21 @@
+flowchart TD
+  A["PR merged webhook"] --> B["fetch mirror:<br/>base, refs/pull/N/head, merge commit"]
+  B --> C{"tracking status of<br/>PR source commits"}
+  C -- "all untracked" --> U["mark new commits untracked"] --> Z["done"]
+  C -- "any pending" --> P["park job<br/>waiting_on = note:sha<br/>deadline 24h"]
+  P -- "note_arrived" --> C
+  P -- "deadline passed" --> C2["treat pending as untracked"] --> R
+  C -- "all tracked<br/>(or mixed tracked/untracked)" --> R["sandbox: throwaway clone (remote = origin),<br/>isolated HOME, notes_backend=http,<br/>GIT_AI_API_KEY = service key"]
+  R --> S["git-ai ci local merge<br/>--merge-commit-sha M --base-ref B<br/>--head-ref H --head-sha HS --base-sha BS --skip-push"]
+  S --> K{"CLI classifies"}
+  K -- "merge commit (≥2 parents)" --> N1["no-op: originals keep notes<br/>and land via full-ancestry scan (D36);<br/>M = class merge<br/>(fork PR: copy fork notes)"]
+  K -- "fast-forward" --> N1
+  K -- "rebase" --> N2["per-commit note mapping"]
+  K -- "squash" --> N3["merged note on squash commit"]
+  N2 --> W["daemon uploads notes<br/>→ POST /worker/notes/upload"]
+  N3 --> W
+  W --> V{"notes present on server<br/>for every new commit?"}
+  V -- "yes" --> T["mark tracked (source=server)<br/>precedence over client notes"] --> Z
+  V -- "no, retries left" --> W
+  V -- "no, exhausted" --> F["job failed, alert"]
+  N1 --> Z

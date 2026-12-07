@@ -1,0 +1,26 @@
+# Local kind profile (09 section 10 G38, T49): Kubernetes Secrets made by `task kind:up`, the Envoy gateway class, the
+# standard storage class, the registry at localhost:5001, no workload identity. No secret values here.
+image: { registry: "localhost:5001", tag: local }
+org: { id: 01920000-0000-7000-8000-000000000001, name: Example Org (local) }
+publicBaseUrl: https://gitai.localtest.me
+gitai: { pinnedVersion: v1.7.7 }
+secrets: { source: kubernetes }
+identity: { workload: false }
+gateway: { className: envoy }
+storage: { className: standard, classes: { create: false } }
+egress: { proxy: "http://egress-proxy:3128" }
+entra: { enabled: false }
+api: { nodeSelector: null, tolerations: [] }   # kind has no api pool
+cube: { sqlApi: { enabled: false } }
+env:
+  CLICKHOUSE_PG_HOST: postgres
+  GITHUB_APP_ID: "1"
+  GITHUB_ORG_LOGIN: acme
+  GITHUB_OAUTH_CLIENT_ID: local
+  EMAIL_FROM: gitai@localtest.me
+  PLATFORM_SUPERUSER_EMAILS: root@localtest.me
+clickhouse: { nodeSelector: null, tolerations: [], resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { memory: 4Gi } } }
+worker: { mirrorStorage: 5Gi, sandboxSizeLimit: 2Gi, resources: { requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 2Gi }, limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 4Gi } } }
+altinity-clickhouse-operator:
+  operator: { image: { repository: localhost:5001/altinity/clickhouse-operator } }
+  metrics: { image: { repository: localhost:5001/altinity/metrics-exporter } }

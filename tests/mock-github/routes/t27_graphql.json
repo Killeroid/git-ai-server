@@ -1,0 +1,77 @@
+[
+  {
+    "method": "POST",
+    "path": "/graphql",
+    "body_contains": "organization(login",
+    "status": 200,
+    "body": {
+      "data": {
+        "organization": {
+          "samlIdentityProvider": {
+            "externalIdentities": {
+              "pageInfo": { "hasNextPage": false, "endCursor": null },
+              "nodes": [
+                {
+                  "samlIdentity": { "nameId": "alice@acme.example", "emails": [{ "value": "alice@acme.example" }] },
+                  "scimIdentity": null,
+                  "user": { "login": "alice", "databaseId": 501 }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/graphql",
+    "body_contains": "oidcProvider",
+    "status": 200,
+    "body": {
+      "data": {
+        "enterprise": {
+          "ownerInfo": {
+            "oidcProvider": {
+              "externalIdentities": {
+                "pageInfo": { "hasNextPage": false, "endCursor": null },
+                "nodes": [
+                  {
+                    "scimIdentity": { "username": "alice@acme.example", "emails": [] },
+                    "user": { "login": "alice_acme", "databaseId": 501 }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/graphql",
+    "body_contains": "\"slug\"",
+    "status": 200,
+    "body": {
+      "data": {
+        "enterprise": {
+          "ownerInfo": {
+            "samlIdentityProvider": {
+              "externalIdentities": {
+                "pageInfo": { "hasNextPage": false, "endCursor": null },
+                "nodes": [
+                  {
+                    "samlIdentity": { "nameId": "alice@acme.example", "emails": [] },
+                    "scimIdentity": { "username": "alice@acme.example", "emails": [{ "value": "alice@acme.example" }] },
+                    "user": { "login": "alice_acme", "databaseId": 501 }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]

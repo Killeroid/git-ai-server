@@ -1,0 +1,4 @@
+# Verified false positive: a deliberately invalid PEM-shaped test string ("SECRET-MARKER", no key material) in a unit test,
+# since rewritten so the source holds no PEM-shaped literal. The commit is already in the pushed history.
+d3f87040e0779bdf428d22e1d5d88c0e1128a5de:server/packages/worker/test/github_client.int.test.ts:private-key:347
+1c39c0224b37467b5c84558489c7a766f585549a:server/packages/gitops/src/mirror_auth.test.ts:generic-api-key:15

@@ -1,0 +1,240 @@
+# CI (owned by T01; OPS-003). Every job calls a Taskfile target, so a developer reproduces CI locally.
+#
+# Branch protection on `main` must require these six jobs (OPS-003: results gate the merge):
+#   lint, unit, integration, e2e, docs, secrets
+# Setting branch protection is a repo-admin action, not part of this file.
+#
+# `integration` and `e2e` run their steps only once T02 (compose) and T09 (e2e harness) have added their
+# files. A change only to docs (`docs/`, `*.md`) or the orchestrator (`orchestrator/`) runs `docs` and
+# `secrets` only; `lint`, `unit`, `integration` and `e2e` then show as skipped (09 section 10 G48).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    # Does this change touch code? When it can't tell (a new branch, a force-push), it says yes.
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if files="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null)" && [ -n "$files" ]; then
+            code="$(grep -qvE '^(docs|orchestrator)/|\.md$' <<<"$files" && echo true || echo false)"
+          else
+            code=true
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server/packages/native
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C web install --frozen-lockfile
+      - run: task fmt lint
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server/packages/native
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C web install --frozen-lockfile
+      - run: task test:unit
+
+  native:
+    # T06 (09 section 1, section 5.4): build and test the napi addon on every supported prebuild target:
+    # linux-x64-gnu, linux-arm64-gnu, darwin-arm64. The compat tests run on Linux x64.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-14 is not allocated to this private repository (the job is cancelled at once), so darwin-arm64 is built locally by developers (09 TS18).
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server/packages/native
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: task native:build
+      - run: task native:test
+      - if: matrix.os == 'ubuntu-24.04'
+        run: pnpm --filter @gitai/compat test
+
+  integration:
+    # hashFiles() works in step conditions only, so the job runs and its steps skip until T02 lands.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        run: echo "run=$([ -f deploy/compose/compose.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - if: steps.gate.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server/packages/native
+      - if: steps.gate.outputs.run == 'true'
+        uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - if: steps.gate.outputs.run == 'true'
+        uses: pnpm/action-setup@v6
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.gate.outputs.run == 'true'
+        run: task native:build
+      # gitai-bench.int.test.ts starts the script as a plain `node --import tsx` child, which resolves the
+      # @gitai/* packages through their `exports` (dist/), so the packages must be built (CI1-1).
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm exec tsc -b tsconfig.build.json
+      - if: steps.gate.outputs.run == 'true'
+        run: task test:integration
+      # REC-007: the runner tests need the pinned git-ai binary. Build it like server/Dockerfile does
+      # (OSS_BUILD=1, same rev); T06's runner tests (server/packages/compat/src/runner.test.ts, unit project)
+      # skip their binary-dependent cases without GITAI_BIN.
+      - id: gitai
+        if: steps.gate.outputs.run == 'true' && hashFiles('server/Dockerfile') != ''
+        run: |
+          rev="$(sed -n 's/^ARG GITAI_REV=//p' server/Dockerfile)"
+          if [ -z "$rev" ]; then
+            echo "ARG GITAI_REV= not found in server/Dockerfile" >&2
+            exit 1
+          fi
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+      - id: gitai-cache
+        if: steps.gate.outputs.run == 'true' && hashFiles('server/Dockerfile') != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/git-ai
+          key: git-ai-${{ steps.gitai.outputs.rev }}
+      - if: steps.gate.outputs.run == 'true' && hashFiles('server/Dockerfile') != '' && steps.gitai-cache.outputs.cache-hit != 'true'
+        run: >
+          OSS_BUILD=1 cargo install --locked --git https://github.com/git-ai-project/git-ai
+          --rev "${{ steps.gitai.outputs.rev }}" --root "${{ runner.temp }}/git-ai" git-ai
+      - if: steps.gate.outputs.run == 'true' && hashFiles('server/Dockerfile') != ''
+        env:
+          GITAI_BIN: ${{ runner.temp }}/git-ai/bin/git-ai
+        run: pnpm --filter @gitai/compat exec vitest run --project unit src/runner.test.ts --passWithNoTests
+
+  e2e:
+    # Steps skip until T09 adds tests/e2e/conftest.py (same reason as above).
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: gate
+        run: echo "run=$([ -f tests/e2e/conftest.py ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.gate.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - if: steps.gate.outputs.run == 'true'
+        run: task certs && task test:e2e
+      - if: failure() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/artifacts/
+          if-no-files-found: ignore
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - run: uv run docs/diagrams/lint.py
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the scan covers history
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: task secrets:scan

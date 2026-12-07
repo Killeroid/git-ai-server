@@ -1,0 +1,42 @@
+{
+  "name": "@gitai/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "gitai-api": "dist/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "start": "node dist/main.js",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:integration": "vitest run --project integration --passWithNoTests"
+  },
+  "dependencies": {
+    "@fastify/cookie": "catalog:",
+    "@gitai/compat": "workspace:*",
+    "@gitai/core": "workspace:*",
+    "@gitai/gitops": "workspace:*",
+    "commander": "catalog:",
+    "fastify": "catalog:",
+    "jose": "catalog:",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@clickhouse/client": "catalog:",
+    "@types/pg": "catalog:",
+    "pg": "catalog:",
+    "tsx": "catalog:",
+    "vitest": "catalog:"
+  }
+}

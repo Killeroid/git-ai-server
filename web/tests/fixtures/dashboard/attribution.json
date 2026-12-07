@@ -1,0 +1,34 @@
+{
+  "pr_id": "0190d3f2-0000-7000-8000-0000000000d1",
+  "repo_id": "0190d3f2-0000-7000-8000-0000000000c1",
+  "number": 12,
+  "title": "Add the importer",
+  "merge_method": "squash",
+  "state": "merged",
+  "ai_share_landed": 0.6,
+  "cost": {
+    "cost_usd": 1.25,
+    "tokens": 5000,
+    "sessions": [
+      { "session_key": "K1", "agent": "claude", "model": "opus", "tokens": 5000, "cost_usd": 1.25 }
+    ]
+  },
+  "files": [
+    {
+      "path": "src/a.ts",
+      "lines": [
+        { "line": 1, "kind": "ai", "session_key": "K1", "agent": "claude", "model": "opus" },
+        { "line": 2, "kind": "ai", "session_key": "K1", "agent": "claude", "model": "opus" },
+        { "line": 3, "kind": "ai", "session_key": "K1", "agent": "claude", "model": "opus" },
+        { "line": 4, "kind": "human", "session_key": null, "agent": null, "model": null }
+      ]
+    },
+    {
+      "path": "src/b.ts",
+      "lines": [
+        { "line": 1, "kind": "untracked", "session_key": null, "agent": null, "model": null },
+        { "line": 2, "kind": "ai", "session_key": "K2", "agent": "claude", "model": "sonnet" }
+      ]
+    }
+  ]
+}

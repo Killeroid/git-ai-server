@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1.7
+# api and worker images (owned by T02, 09 section 10 A6). Build context is the repo root:
+#   docker build -f server/Dockerfile --target api .      (compose sets context ../.. and this dockerfile)
+
+# The pinned git-ai CLI, built exactly like upstream's release workflow (release mode, OSS_BUILD=1).
+FROM rust:1.90-bookworm AS gitai-bin
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+ARG GITAI_REV=8a6184a3a8fc4e997ccfff3b16d79688e4255af4
+RUN OSS_BUILD=1 cargo install --locked --git https://github.com/git-ai-project/git-ai --rev $GITAI_REV --root /opt/git-ai git-ai
+
+FROM rust:1.90-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /work
+COPY server/ /work/server
+# The deploy/ bind mount lets T20's include_bytes! see deploy/client-config/releases/ without failing when it is absent (09 section 10 F3).
+RUN --mount=type=bind,source=deploy,target=/work/deploy \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/work/server/target \
+    mkdir -p /out && cd server \
+    && cargo build --release -p gitai-api -p gitai-worker \
+    && cp target/release/gitai-api target/release/gitai-worker /out/
+
+FROM debian:bookworm-slim AS runtime-base
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git tini \
+    && rm -rf /var/lib/apt/lists/*
+COPY deploy/compose/scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+
+FROM runtime-base AS api
+COPY --from=builder /out/gitai-api /usr/local/bin/
+EXPOSE 8080
+CMD ["gitai-api", "serve"]
+
+FROM runtime-base AS worker
+COPY --from=builder /out/gitai-worker /usr/local/bin/
+COPY --from=gitai-bin /opt/git-ai/bin/git-ai /usr/local/bin/
+CMD ["gitai-worker"]

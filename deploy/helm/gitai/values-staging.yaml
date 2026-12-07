@@ -1,0 +1,38 @@
+# Staging. Replace every placeholder from the Bicep outputs (deploy/helm/README.md). Fake ids only; no secrets.
+image:
+  registry: acrgitaistggast01.azurecr.io
+  tag: "0.1.0"
+org: { id: 01920000-0000-7000-8000-000000000001, name: Example Org }
+publicBaseUrl: https://gitai-staging.example.com
+gitai: { pinnedVersion: v1.7.7 }
+gateway:
+  albId: /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-gitai-staging/providers/Microsoft.ServiceNetworking/trafficControllers/alb-gitai-staging
+  wafPolicyId: /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-gitai-staging/providers/Microsoft.Network/applicationGatewayWebApplicationFirewallPolicies/waf-gitai-staging
+storage: { accountUrl: https://stgitaistggast01.blob.core.windows.net }
+keyVault: { name: kv-gitai-stg-gast01, tenantId: 00000000-0000-0000-0000-000000000000 }
+identities:
+  api: { clientId: 00000000-0000-0000-0000-0000000000a1 }
+  worker: { clientId: 00000000-0000-0000-0000-0000000000a2 }
+  web: { clientId: 00000000-0000-0000-0000-0000000000a3 }
+  cube: { clientId: 00000000-0000-0000-0000-0000000000a4 }
+  otel: { clientId: 00000000-0000-0000-0000-0000000000a5 }
+  clickhouse-backup: { clientId: 00000000-0000-0000-0000-0000000000a6 }
+  migrate: { clientId: 00000000-0000-0000-0000-0000000000a7 }
+  clickhouse: { clientId: 00000000-0000-0000-0000-0000000000a8 }
+cube: { sqlApi: { clientCidrs: [198.51.100.0/24] } }
+env:
+  CLICKHOUSE_PG_HOST: psql-gitai-staging-gast01.postgres.database.azure.com
+  GITHUB_APP_ID: "123456"
+  GITHUB_ORG_LOGIN: example-org
+  GITHUB_OAUTH_CLIENT_ID: Iv1.0000000000000000
+  ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000000
+  ENTRA_CLIENT_ID: 00000000-0000-0000-0000-000000000001
+  EMAIL_FROM: gitai@example.com
+  PLATFORM_SUPERUSER_EMAILS: admin@example.com
+# the operator's images, again with the registry (a subchart can't read image.registry)
+altinity-clickhouse-operator:
+  operator: { image: { repository: acrgitaistggast01.azurecr.io/altinity/clickhouse-operator } }
+  metrics: { image: { repository: acrgitaistggast01.azurecr.io/altinity/metrics-exporter } }
+# T43 and T42F1: the gitai_backup ClickHouse user and the Key Vault secret clickhouse-backup-password exist (Bicep, Terraform, chart).
+# Create the secret before the upgrade that turns this on (deploy/helm/README.md, "Key Vault ordering").
+backup: { credentialsReady: true }

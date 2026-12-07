@@ -1,0 +1,45 @@
+# Local Kubernetes profile smoke test (T49; 09 section 10 G38 item 6). Manual and nightly, not required on pull requests.
+# Versions of kind, Helm, Calico and Envoy Gateway come from deploy/kind/versions.env.
+name: kind-smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-task@v3.0.0
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5"
+      - name: Install kind and helm at the pinned versions
+        run: |
+          set -euo pipefail
+          . deploy/kind/versions.env
+          curl -fsSL -o /tmp/kind "https://kind.sigs.k8s.io/dl/v${KIND_VERSION}/kind-linux-amd64"
+          sudo install /tmp/kind /usr/local/bin/kind
+          curl -fsSL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp
+          sudo install /tmp/linux-amd64/helm /usr/local/bin/helm
+      - name: Certificates
+        run: task certs
+      - name: Cluster
+        run: task kind:up
+      - name: Smoke tests
+        run: task kind:smoke
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl --context kind-gitai get pods -A || true
+          kubectl --context kind-gitai -n gitai describe pods || true
+          kubectl --context kind-gitai -n gitai get events --sort-by=.lastTimestamp || true
+      - name: Tear down
+        if: always()
+        run: task kind:down

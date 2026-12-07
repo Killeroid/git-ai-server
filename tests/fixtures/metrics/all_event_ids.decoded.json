@@ -1,0 +1,400 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "021675a5f4b79bf26138ac787c752ba2274f8110ec3126dc4e350541cbf81d7b",
+      "event_id": 1,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 1,
+        "t": 1730000000,
+        "v": {
+          "0": 1,
+          "3": [
+            "all"
+          ],
+          "5": [
+            0
+          ]
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "committed",
+        "values": {
+          "ai_additions": [
+            0
+          ],
+          "human_additions": 1,
+          "tool_model_pairs": [
+            "all"
+          ]
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "cddb574ca872ccc684a71805a51676dfbbb804f0b90fcf8ab7a5daa0461e0e0c",
+      "event_id": 2,
+      "index": 1,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 2,
+        "t": 1730000001,
+        "v": {}
+      },
+      "ts": "2024-10-27T03:33:21.000Z",
+      "values": {
+        "kind": "agent_usage",
+        "values": {}
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "412726b9ea80cbf2b7f997fdb3e58828a577d51d472fb5593119cd503665e899",
+      "event_id": 3,
+      "index": 2,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 3,
+        "t": 1730000002,
+        "v": {
+          "0": "claude",
+          "1": "installed"
+        }
+      },
+      "ts": "2024-10-27T03:33:22.000Z",
+      "values": {
+        "kind": "install_hooks",
+        "values": {
+          "status": "installed",
+          "tool_id": "claude"
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "703ad547e20e712b99caea17c7ba62bcd6db82fbd12f5b6c7d87e3b30d85fa82",
+      "event_id": 4,
+      "index": 3,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 4,
+        "t": 1730000003,
+        "v": {
+          "0": 1730000003,
+          "1": "ai_agent",
+          "2": "src/main.rs",
+          "3": 1,
+          "4": 0,
+          "5": 1,
+          "6": 0
+        }
+      },
+      "ts": "2024-10-27T03:33:23.000Z",
+      "values": {
+        "kind": "checkpoint",
+        "values": {
+          "checkpoint_ts": "1730000003",
+          "file_path": "src/main.rs",
+          "kind": "ai_agent",
+          "lines_added": 1,
+          "lines_added_sloc": 1,
+          "lines_deleted": 0,
+          "lines_deleted_sloc": 0
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "8c5f8aa23383eb66b8fe1badb6261f350b1942b2e5df87c0094315b65f27e1a0",
+      "event_id": 5,
+      "index": 4,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 5,
+        "t": 1730000004,
+        "v": {
+          "0": {
+            "type": "user",
+            "uuid": "e1"
+          }
+        }
+      },
+      "ts": "2024-10-27T03:33:24.000Z",
+      "values": {
+        "kind": "session_event",
+        "values": {
+          "raw_json": {
+            "type": "user",
+            "uuid": "e1"
+          }
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "d9776633b1e8dd2aba29f82a23826a3c8d401a1433470212ef52896e08699711",
+      "event_id": 6,
+      "index": 5,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 6,
+        "t": 1730000005,
+        "v": {
+          "0": {
+            "name": "claude_code.tool",
+            "spanId": "abc"
+          },
+          "1": "abc"
+        }
+      },
+      "ts": "2024-10-27T03:33:25.000Z",
+      "values": {
+        "kind": "otel_trace",
+        "values": {
+          "external_event_id": "abc",
+          "raw_json": {
+            "name": "claude_code.tool",
+            "spanId": "abc"
+          }
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "366b53613aa61688ab9f2e3c522decb601eb8020f1088645d00e5fa8bf5bdbe4",
+      "event_id": 7,
+      "index": 6,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 7,
+        "t": 1730000006,
+        "v": {
+          "0": 2,
+          "2": 14,
+          "3": [
+            "all",
+            "claude::claude-sonnet-4-5"
+          ],
+          "5": [
+            12,
+            12
+          ],
+          "6": [
+            12,
+            12
+          ],
+          "13": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n",
+          "15": "squash_merge",
+          "16": [
+            "1111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222",
+            "3333333333333333333333333333333333333333"
+          ]
+        }
+      },
+      "ts": "2024-10-27T03:33:26.000Z",
+      "values": {
+        "kind": "rewrite_committed",
+        "values": {
+          "ai_accepted": [
+            12,
+            12
+          ],
+          "ai_additions": [
+            12,
+            12
+          ],
+          "authorship_note": "src/main.rs\n  s_c9883b05a2487d::t_9f8e7d6c5b4a32 1-10,15-20\n  s_c9883b05a2487d::t_a1b2c3d4e5f678 25-30\n---\n{\n  \"schema_version\": \"authorship/3.0.0\",\n  \"git_ai_version\": \"1.7.6\",\n  \"base_commit_sha\": \"7734793b756b3921c88db5375a8c156e9532447b\",\n  \"prompts\": {},\n  \"sessions\": {\n    \"s_c9883b05a2487d\": {\n      \"agent_id\": {\n        \"tool\": \"claude\",\n        \"id\": \"cb947e5b-246e-4253-a953-631f7e464c6b\",\n        \"model\": \"claude-sonnet-4-5\"\n      },\n      \"human_author\": \"dev1@acme.test\"\n    }\n  }\n}\n",
+          "git_diff_added_lines": 14,
+          "human_additions": 2,
+          "operation_kind": "squash_merge",
+          "original_commit_shas": [
+            "1111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222",
+            "3333333333333333333333333333333333333333"
+          ],
+          "tool_model_pairs": [
+            "all",
+            "claude::claude-sonnet-4-5"
+          ]
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "commit_sha": "7734793b756b3921c88db5375a8c156e9532447b",
+        "git_ai_version": "1.7.6",
+        "repo_url": "https://github.com/acme/alpha"
+      },
+      "event_hash": "3d01bdf851ddf611e7bad0876a3c9e2cbf77e7cadb3a1178272dae2df6f9fe97",
+      "event_id": 8,
+      "index": 7,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "3": "7734793b756b3921c88db5375a8c156e9532447b"
+        },
+        "e": 8,
+        "t": 1730000007,
+        "v": {
+          "0": 1,
+          "1": 2,
+          "2": 3,
+          "3": 4
+        }
+      },
+      "ts": "2024-10-27T03:33:27.000Z",
+      "values": {
+        "kind": "daemon_ingest_anomaly",
+        "values": {
+          "checkpoints_dropped": "4",
+          "telemetry_metric_batches_dropped": "3",
+          "trace_connections_dropped": "2",
+          "trace_payloads_dropped_queue_full": "1"
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "7acc1fa2c53f3c5050dc4283db2372945ffd7c94f492c95dce31ad868d088541",
+      "event_id": 9,
+      "index": 8,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 9,
+        "t": 1730000008,
+        "v": {
+          "0": 1729998000,
+          "1": 1200,
+          "2": 100,
+          "3": 5000,
+          "4": 300,
+          "5": 6600,
+          "9": 4,
+          "10": 1,
+          "11": 0
+        }
+      },
+      "ts": "2024-10-27T03:33:28.000Z",
+      "values": {
+        "kind": "token_usage",
+        "values": {
+          "bucket_ts": "1729998000",
+          "cache_read_tokens": "5000",
+          "cache_write_tokens": "300",
+          "emitted_seq": "1",
+          "input_tokens": "1200",
+          "message_count": 4,
+          "output_tokens": "100",
+          "speed": 0,
+          "total_tokens": "6600"
+        }
+      }
+    }
+  ]
+}

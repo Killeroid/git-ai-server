@@ -1,0 +1,111 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "535e516e5e5c3aa388aed69833cd0d8fd6620aa23bd13f6385ede7f9183681aa",
+      "event_id": 9,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 9,
+        "t": 1730000000,
+        "v": {
+          "0": 1729998000,
+          "1": 1200,
+          "2": 900,
+          "3": 5000,
+          "4": 300,
+          "5": 7400,
+          "9": 4,
+          "10": 1,
+          "11": 0
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "token_usage",
+        "values": {
+          "bucket_ts": "1729998000",
+          "cache_read_tokens": "5000",
+          "cache_write_tokens": "300",
+          "emitted_seq": "1",
+          "input_tokens": "1200",
+          "message_count": 4,
+          "output_tokens": "900",
+          "speed": 0,
+          "total_tokens": "7400"
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "0294c7ba6247a47b2f6eefe09555987059ca0c9ebbcd7c76f15f2086dbf4b26f",
+      "event_id": 9,
+      "index": 1,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 9,
+        "t": 1730000300,
+        "v": {
+          "0": 1729998000,
+          "1": 1200,
+          "2": 850,
+          "3": 5000,
+          "4": 300,
+          "5": 7350,
+          "9": 4,
+          "10": 2,
+          "11": 0
+        }
+      },
+      "ts": "2024-10-27T03:38:20.000Z",
+      "values": {
+        "kind": "token_usage",
+        "values": {
+          "bucket_ts": "1729998000",
+          "cache_read_tokens": "5000",
+          "cache_write_tokens": "300",
+          "emitted_seq": "2",
+          "input_tokens": "1200",
+          "message_count": 4,
+          "output_tokens": "850",
+          "speed": 0,
+          "total_tokens": "7350"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{{/*
+Default deny for ingress and egress, then one allow per row of the "Who talks to whom" table (T42), NFR-018. The `flows` list is the table:
+kind pod: egress policy on `from` plus ingress policy on `to`; kind egress: egress only (private endpoints, internet 443); kind ingress: ingress only.
+Rows after `dns` are what the chart's own objects need (operator, migrate Job, Cube to api, BI clients).
+*/}}
+{{- $v := .Values }}
+{{- $pe := $v.network.privateEndpointsCidr }}
+{{- $mode := $v.otel.authenticator }}
+{{- $flows := list
+  (dict "name" "agc-api" "kind" "ingress" "to" "api" "cidr" $v.network.agcCidr "ports" (list 8080))
+  (dict "name" "agc-web" "kind" "ingress" "to" "web" "cidr" $v.network.agcCidr "ports" (list 3000))
+  (dict "name" "web-api" "kind" "pod" "from" "web" "to" "api" "ports" (list 8080))
+  (dict "name" "api-postgres" "kind" "egress" "from" "api" "cidr" $pe "ports" (list 5432))
+  (dict "name" "api-blob" "kind" "egress" "from" "api" "cidr" $pe "ports" (list 443))
+  (dict "name" "api-clickhouse" "kind" "pod" "from" "api" "to" "clickhouse" "ports" (list 8123 9000))
+  (dict "name" "api-cube" "kind" "pod" "from" "api" "to" "cube" "ports" (list 4000))
+  (dict "name" "api-internet" "kind" "egress" "from" "api" "cidr" "0.0.0.0/0" "ports" (list 443 587))
+  (dict "name" "worker-postgres" "kind" "egress" "from" "worker" "cidr" $pe "ports" (list 5432))
+  (dict "name" "worker-blob" "kind" "egress" "from" "worker" "cidr" $pe "ports" (list 443))
+  (dict "name" "worker-clickhouse" "kind" "pod" "from" "worker" "to" "clickhouse" "ports" (list 8123 9000))
+  (dict "name" "worker-api" "kind" "pod" "from" "worker" "to" "api" "ports" (list 8080))
+  (dict "name" "worker-internet" "kind" "egress" "from" "worker" "cidr" "0.0.0.0/0" "ports" (list 443))
+  (dict "name" "cube-clickhouse" "kind" "pod" "from" "cube" "to" "clickhouse" "ports" (list 8123))
+  (dict "name" "otel-collector-clickhouse" "kind" "pod" "from" "otel-collector" "to" "clickhouse" "ports" (list 9000))
+  (dict "name" "otel-collector-api" "kind" "pod" "from" "otel-collector" "to" "api" "ports" (list 8080))
+  (dict "name" "api-otel-collector" "kind" "pod" "from" "api" "to" "otel-collector" "ports" (list 4317 4318))
+  (dict "name" "clickhouse-postgres" "kind" "egress" "from" "clickhouse" "cidr" $pe "ports" (list 5432))
+  (dict "name" "clickhouse-backup-blob" "kind" "egress" "from" "clickhouse-backup" "cidr" $pe "ports" (list 443))
+  (dict "name" "cube-api" "kind" "pod" "from" "cube" "to" "api" "ports" (list 8080))
+  (dict "name" "operator-clickhouse" "kind" "pod" "from" "clickhouse-operator" "to" "clickhouse" "ports" (list 8123 9000))
+  (dict "name" "operator-apiserver" "kind" "egress" "from" "clickhouse-operator" "cidr" "0.0.0.0/0" "ports" (list 443))
+  (dict "name" "migrate-postgres" "kind" "egress" "from" "migrate" "cidr" $pe "ports" (list 5432))
+  (dict "name" "migrate-clickhouse" "kind" "pod" "from" "migrate" "to" "clickhouse" "ports" (list 8123 9000)) -}}
+{{- if ne $mode "proxy" }}{{ $flows = append $flows (dict "name" "agc-otel-collector" "kind" "ingress" "to" "otel-collector" "cidr" $v.network.agcCidr "ports" (list 4318)) }}{{ end -}}
+{{- if and $v.cube.sqlApi.enabled $v.cube.sqlApi.clientCidrs }}{{ $flows = append $flows (dict "name" "bi-cube" "kind" "ingress" "to" "cube" "cidrs" $v.cube.sqlApi.clientCidrs "ports" (list 15432)) }}{{ end -}}
+{{- /* the operator's pods carry the subchart's labels, ClickHouse pods the operator's; every other pod our `app` label */ -}}
+{{- $selectors := dict "clickhouse-operator" (dict "app.kubernetes.io/name" "altinity-clickhouse-operator") "clickhouse" (dict "clickhouse.altinity.com/chi" "gitai") }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $v.network.kubeDns.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $v.network.kubeDns.labels | nindent 14 }}
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+{{- range $f := $flows }}
+{{- $ports := list }}{{ range $p := $f.ports }}{{ $ports = append $ports (dict "protocol" "TCP" "port" $p) }}{{ end }}
+{{- $dst := dict }}
+{{- if eq $f.kind "pod" }}{{ $dst = dict "podSelector" (dict "matchLabels" (default (dict "app" $f.to) (get $selectors $f.to))) }}{{ end }}
+{{- if eq $f.kind "egress" }}{{ $dst = dict "ipBlock" (dict "cidr" $f.cidr) }}{{ end }}
+{{- if or (eq $f.kind "pod") (eq $f.kind "egress") }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $f.name }}-egress
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml (default (dict "app" $f.from) (get $selectors $f.from)) | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - {{- toYaml $dst | nindent 10 }}
+      ports:
+        {{- toYaml $ports | nindent 8 }}
+{{- end }}
+{{- if or (eq $f.kind "pod") (eq $f.kind "ingress") }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $f.name }}-ingress
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml (default (dict "app" $f.to) (get $selectors $f.to)) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- if eq $f.kind "pod" }}
+        - podSelector:
+            matchLabels:
+              {{- toYaml (default (dict "app" $f.from) (get $selectors $f.from)) | nindent 14 }}
+        {{- else }}
+        {{- range (default (list $f.cidr) $f.cidrs) }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+        {{- end }}
+      ports:
+        {{- toYaml $ports | nindent 8 }}
+{{- end }}
+{{- end }}

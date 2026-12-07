@@ -1,0 +1,61 @@
+# Owned by T35. Transcript events for `git-ai analyze sessions next`. The only cube with transcript text: queryRewrite
+# limits it to the session owner, org admins and platform superusers (TRN-013, 09 section 10 C5).
+cubes:
+  - name: public_v1_normalized_events
+    title: Transcript events (CLI)
+    sql: |
+      SELECT org_id, session_id, owner_person_id, event_kind, tool, tool_kind, model, target, text, summary, tool_input,
+             tool_output, event_time, output_seq
+      FROM v_normalized_events
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: owner_person_id
+        sql: "ifNull(toString(owner_person_id), '')"
+        type: string
+        public: false
+        meta:
+          person_level: true
+      - name: session_id
+        sql: session_id
+        type: string
+      - name: event_kind
+        sql: event_kind
+        type: string
+      - name: tool
+        sql: tool
+        type: string
+      - name: tool_kind
+        sql: tool_kind
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: target
+        sql: target
+        type: string
+      - name: text
+        sql: text
+        type: string
+      - name: summary
+        sql: summary
+        type: string
+      - name: tool_input
+        sql: tool_input
+        type: string
+      - name: tool_output
+        sql: tool_output
+        type: string
+      - name: event_time
+        sql: event_time
+        type: time
+      - name: output_seq
+        sql: output_seq
+        type: number
+    measures:
+      - name: count
+        type: count
+        meta:
+          metric_id: compat

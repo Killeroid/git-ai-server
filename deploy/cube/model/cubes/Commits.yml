@@ -1,0 +1,149 @@
+# Owned by T35. M01 to M06 over landed commits (07 sections 1.1 and 2.1). One row per landed commit and attribution row
+# (a commit with no rows, such as a pending one, has one row), plus one row per Committed event for M06. Rows are repeated
+# once per reported team of the author (v_person_team); queryRewrite filters `first_team_row` when no team dimension is used.
+cubes:
+  - name: Commits
+    title: Commits
+    sql: |
+      SELECT y.*, ifNull(sc.scope_roots, '') AS scope_roots
+      FROM (
+      SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+             if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+      FROM (
+        SELECT 'landed' AS src, rc.org_id AS org_id, rc.repo_id AS repo_id, rc.commit_sha AS commit_sha, rc.landed_at AS ts,
+               rc.author_person_id AS person_id, rc.tracking AS tracking, ifNull(a.commit_class, '') AS commit_class,
+               ifNull(a.origin_kind, '') AS origin_kind, ifNull(a.agent, '') AS agent, ifNull(a.model, '') AS model,
+               toUInt32(ifNull(a.lines, 0)) AS lines, toUInt32(ifNull(a.sloc, 0)) AS sloc,
+               toUInt64(0) AS ai_additions, toUInt64(0) AS human_additions
+        FROM (SELECT * FROM repo_commits FINAL WHERE is_deleted = 0 AND landed = 1) AS rc
+        LEFT JOIN (SELECT * FROM fact_landed_attribution FINAL) AS a
+          ON a.org_id = rc.org_id AND a.repo_id = rc.repo_id AND a.commit_sha = rc.commit_sha
+        UNION ALL
+        SELECT 'committed' AS src, c.org_id, ifNull(c.repo_id, toUUID('00000000-0000-0000-0000-000000000000')), c.commit_sha, c.event_ts,
+               c.person_id, '', '', '', '', '', toUInt32(0), toUInt32(0),
+               toUInt64(c.ai_additions), toUInt64(c.human_additions)
+        FROM fact_committed AS c FINAL
+        WHERE c.tool = 'all'
+      ) AS x
+      LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id
+      ) AS y
+      LEFT JOIN (
+        SELECT s.org_id AS sc_org, s.person_id AS sc_person, arrayStringConcat(groupArray(toString(s.root_team_id)), ',') AS scope_roots
+        FROM v_team_subtree AS s
+        INNER JOIN (SELECT org_id AS big_org, root_team_id AS big_root FROM v_team_subtree GROUP BY org_id, root_team_id
+                    HAVING count() >= toUInt32({SECURITY_CONTEXT.scope_min_team_size.unsafeValue("x")})) AS big
+          ON big.big_org = s.org_id AND big.big_root = s.root_team_id
+        GROUP BY s.org_id, s.person_id
+      ) AS sc ON sc.sc_org = y.org_id AND sc.sc_person = y.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', src, '|', commit_sha, '|', origin_kind, '|', agent, '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: repo_id
+        sql: toString(repo_id)
+        type: string
+      - name: repo_url
+        sql: "dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(repo_id), '')"
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: agent
+        sql: agent
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: landed_week
+        sql: ts
+        type: time
+        title: Landed (week)
+      - name: author_person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        meta:
+          person_level: true
+      - name: scope_team_id
+        sql: scope_roots
+        type: string
+        title: Team and sub-teams (filter only, operator contains)
+        description: The ids of the teams (and their ancestors) the author belongs to, for a team page filter `contains [team id]`. Only teams with at least scope_min_team_size members appear, so a small team cannot be probed (PRV-009).
+        meta:
+          filter_only: true
+      - name: contributor_kind
+        sql: "if(person_id IS NOT NULL AND (org_id, person_id) IN (SELECT org_id, person_id FROM org_memberships FINAL WHERE is_deleted = 0), 'member', 'external')"
+        type: string
+        description: member when the author belongs to the repo's org, external otherwise (ORG-006).
+      - name: external_home_org
+        sql: "''"
+        type: string
+        description: Home org of an external contributor; empty until people.home_org_id is decided (T41 follow-up).
+    measures:
+      - name: ai_share_landed
+        title: "% AI (landed)"
+        sql: "sumIf(lines, origin_kind = 'ai' AND commit_class IN ('tracked', 'bot')) / nullIf(sumIf(lines, commit_class IN ('tracked', 'bot')), 0)"
+        type: number
+        meta:
+          metric_id: M01
+      - name: ai_share_landed_sloc
+        title: "% AI (landed, SLOC)"
+        sql: "sumIf(sloc, origin_kind = 'ai' AND commit_class IN ('tracked', 'bot')) / nullIf(sumIf(sloc, commit_class IN ('tracked', 'bot')), 0)"
+        type: number
+        meta:
+          metric_id: M01
+      - name: landed_ai_lines
+        title: Landed AI lines
+        sql: "sumIf(lines, origin_kind = 'ai' AND commit_class IN ('tracked', 'bot'))"
+        type: number
+        meta:
+          metric_id: M02
+      - name: landed_ai_sloc
+        title: Landed AI lines (SLOC)
+        sql: "sumIf(sloc, origin_kind = 'ai' AND commit_class IN ('tracked', 'bot'))"
+        type: number
+        meta:
+          metric_id: M02
+      - name: coverage_commits
+        title: Coverage (commits)
+        sql: "countDistinctIf(commit_sha, src = 'landed' AND tracking IN ('tracked', 'bot')) / nullIf(countDistinctIf(commit_sha, src = 'landed' AND tracking IN ('tracked', 'bot', 'untracked')), 0)"
+        type: number
+        meta:
+          metric_id: M03
+      - name: pending_commits
+        title: Pending commits (no note yet)
+        sql: "countDistinctIf(commit_sha, src = 'landed' AND tracking = 'pending')"
+        type: number
+        meta:
+          metric_id: M03
+      - name: coverage_lines
+        title: Coverage (lines)
+        sql: "sumIf(lines, commit_class IN ('tracked', 'bot')) / nullIf(sumIf(lines, commit_class IN ('tracked', 'bot', 'untracked')), 0)"
+        type: number
+        meta:
+          metric_id: M04
+      - name: agent_commit_share
+        title: Agent-authored commit share
+        sql: "countDistinctIf(commit_sha, src = 'landed' AND tracking = 'bot') / nullIf(countDistinctIf(commit_sha, src = 'landed' AND tracking IN ('tracked', 'bot')), 0)"
+        type: number
+        meta:
+          metric_id: M05
+      - name: ai_share_commit_time
+        title: "% AI at commit time (diagnostic)"
+        sql: "sumIf(ai_additions, src = 'committed') / nullIf(sumIf(ai_additions, src = 'committed') + sumIf(human_additions, src = 'committed'), 0)"
+        type: number
+        meta:
+          metric_id: M06

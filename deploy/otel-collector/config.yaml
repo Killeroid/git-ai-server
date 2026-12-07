@@ -1,0 +1,130 @@
+# Base collector config (T18). It has no authenticator and no org stamp: both come from one overlay,
+# auth-proxy.yaml (default), auth-oidc.yaml or auth-shared.yaml, merged by
+# `--config=config.yaml --config=auth-$OTEL_AUTHENTICATOR.yaml` (09 section 10 G33, G36 item 15).
+# The allow-lists below are the contents of allowlist.json (a test keeps them equal); nothing else may reach gitai.*.
+extensions:
+  health_check: { endpoint: 0.0.0.0:13133 }
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318, max_request_body_size: 16777216 }
+      grpc: { endpoint: 0.0.0.0:4317 }
+processors:
+  memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 20 }
+  # Must run before `batch`: batching drops the request context. The proxy overlay replaces the actions.
+  attributes/identity:
+    actions:
+      - { key: gitai.auth.subject, from_context: auth.subject, action: upsert }
+  # resource/org is defined by each auth overlay (09 section 10 G36 item 15).
+  transform/claude_allowlist:
+    error_mode: ignore
+    metric_statements:
+      - context: resource
+        statements:
+          - 'keep_keys(attributes, ["service.name","service.version","gitai.org_id"])'
+      - context: datapoint
+        statements:
+          - 'keep_keys(attributes, ["session.id","user.email","model","type","tool_name","decision","source","language","effort","query_source","start_type","speed","gitai.auth.subject"])'
+    log_statements:
+      - context: resource
+        statements:
+          - 'keep_keys(attributes, ["service.name","service.version","gitai.org_id"])'
+      - context: log
+        statements:
+          - 'keep_keys(attributes, ["event.name","event.timestamp","event.sequence","session.id","prompt.id","request_id","tool_use_id","user.email","model","status_code","error","attempt","duration_ms","cost_usd","cost_usd_micros","input_tokens","output_tokens","cache_read_tokens","cache_creation_tokens","cache_creation_1h_tokens","cache_creation_5m_tokens","ttft_ms","effort","query_source","speed","tool_name","success","decision","source","decision_source","decision_type","tool_input_size_bytes","tool_result_size_bytes","gitai.auth.subject"])'
+          - 'set(body, "")'
+    trace_statements:
+      - context: resource
+        statements:
+          - 'keep_keys(attributes, ["service.name","service.version","gitai.org_id"])'
+      - context: span
+        statements:
+          - 'keep_keys(attributes, ["session.id","span.type","model","tool_name","success","stop_reason","gitai.auth.subject"])'
+  # Claude Code housekeeping events with no analytic use (real recording 2.1.331, docs/otel-recording-findings.md item 6).
+  # plugin names and hook names can reveal the user's installed plugins, so they are dropped here and again by the scrub view (migration 1811).
+  filter/claude_noise:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'IsMatch(attributes["event.name"], "^(claude_code[.])?(hook_[a-z_]+|plugin_[a-z_]+|mcp_server_connection|managed_settings_resolved)$")'
+  # The token's identity wins over a client-supplied user.email; the shared token has none, so the client value stays.
+  transform/claude_identity:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - 'set(attributes["user.email"], attributes["gitai.auth.subject"]) where attributes["gitai.auth.subject"] != nil and attributes["gitai.auth.subject"] != "shared"'
+    log_statements:
+      - context: log
+        statements:
+          - 'set(attributes["user.email"], attributes["gitai.auth.subject"]) where attributes["gitai.auth.subject"] != nil and attributes["gitai.auth.subject"] != "shared"'
+  batch: { send_batch_size: 5000, timeout: 5s }
+  # unknown tools are stored unfiltered (D34); bound what one batch may hold
+  batch/quarantine: { send_batch_size: 5000, send_batch_max_size: 10000, timeout: 5s }
+connectors:
+  routing/metrics:
+    default_pipelines: [metrics/quarantine]
+    error_mode: ignore
+    table:
+      - context: resource
+        condition: attributes["service.name"] == "claude-code"
+        pipelines: [metrics/claude_code]
+  routing/logs:
+    default_pipelines: [logs/quarantine]
+    error_mode: ignore
+    table:
+      - context: resource
+        condition: attributes["service.name"] == "claude-code"
+        pipelines: [logs/claude_code]
+  routing/traces:
+    default_pipelines: [traces/quarantine]
+    error_mode: ignore
+    table:
+      - context: resource
+        condition: attributes["service.name"] == "claude-code"
+        pipelines: [traces/claude_code]
+exporters:
+  # Claude Code data goes to the Null-engine landing database; views copy it into gitai.otel_* with a deny-by-default column list
+  # (migration 1804). deduplicate_blocks_in_dependent_materialized_views makes a re-posted request count once (migration 1803).
+  clickhouse:
+    endpoint: ${env:CLICKHOUSE_TCP_ENDPOINT}
+    database: gitai_landing
+    connection_params:
+      deduplicate_blocks_in_dependent_materialized_views: "1"
+      async_insert: "0" # dedup in dependent views cannot work with async inserts (ClickHouse code 344)
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    create_schema: false
+    logs_table_name: otel_logs
+    traces_table_name: otel_traces
+    metrics_table_name: otel_metrics
+    timeout: 10s
+    retry_on_failure: { enabled: true, initial_interval: 5s, max_elapsed_time: 300s }
+    sending_queue: { enabled: true, queue_size: 10000 }
+  clickhouse/quarantine:
+    endpoint: ${env:CLICKHOUSE_TCP_ENDPOINT}
+    database: otel_quarantine
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    create_schema: false
+    logs_table_name: otel_logs
+    traces_table_name: otel_traces
+    metrics_table_name: otel_metrics
+    timeout: 10s
+    retry_on_failure: { enabled: true, initial_interval: 5s, max_elapsed_time: 300s }
+    sending_queue: { enabled: true, queue_size: 10000 }
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics/in: { receivers: [otlp], processors: [memory_limiter, attributes/identity, resource/org], exporters: [routing/metrics] }
+    metrics/claude_code: { receivers: [routing/metrics], processors: [transform/claude_allowlist, transform/claude_identity, batch], exporters: [clickhouse] }
+    metrics/quarantine: { receivers: [routing/metrics], processors: [batch/quarantine], exporters: [clickhouse/quarantine] }
+    logs/in: { receivers: [otlp], processors: [memory_limiter, attributes/identity, resource/org], exporters: [routing/logs] }
+    logs/claude_code: { receivers: [routing/logs], processors: [transform/claude_allowlist, filter/claude_noise, transform/claude_identity, batch], exporters: [clickhouse] }
+    logs/quarantine: { receivers: [routing/logs], processors: [batch/quarantine], exporters: [clickhouse/quarantine] }
+    traces/in: { receivers: [otlp], processors: [memory_limiter, attributes/identity, resource/org], exporters: [routing/traces] }
+    traces/claude_code: { receivers: [routing/traces], processors: [transform/claude_allowlist, batch], exporters: [clickhouse] }
+    traces/quarantine: { receivers: [routing/traces], processors: [batch/quarantine], exporters: [clickhouse/quarantine] }
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888

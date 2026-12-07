@@ -1,0 +1,27 @@
+# Default mode (09 section 10 G33): only the api's OTLP proxy (T19) may call the collector, with OTEL_PROXY_TOKEN. The api has
+# already checked the user's OTel JWT and sets X-Gitai-Subject and X-Gitai-Org-Id; the collector copies them onto the data.
+extensions:
+  bearertokenauth/proxy:
+    scheme: Bearer
+    token: ${env:OTEL_PROXY_TOKEN}
+receivers:
+  otlp:
+    protocols:
+      http:
+        include_metadata: true
+        auth: { authenticator: bearertokenauth/proxy }
+      grpc:
+        auth: { authenticator: bearertokenauth/proxy }
+processors:
+  # Fail closed: a client-supplied gitai.auth.subject or gitai.org_id is deleted before the header value is written, so a request
+  # without the header carries no stamp (records without an org stamp never reach gitai.*, migration 1804).
+  attributes/identity:
+    actions:
+      - { key: gitai.auth.subject, action: delete }
+      - { key: gitai.auth.subject, from_context: metadata.x-gitai-subject, action: insert }
+  resource/org:
+    attributes:
+      - { key: gitai.org_id, action: delete }
+      - { key: gitai.org_id, from_context: metadata.x-gitai-org-id, action: insert }
+service:
+  extensions: [health_check, bearertokenauth/proxy]

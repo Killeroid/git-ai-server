@@ -1,0 +1,9 @@
+{
+  "method": "POST",
+  "path": "/app/installations/{installation_id}/access_tokens",
+  "status": 201,
+  "body": {
+    "token": "ghs_mock_{installation_id}",
+    "expires_at": "2099-01-01T00:00:00Z"
+  }
+}

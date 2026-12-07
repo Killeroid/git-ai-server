@@ -1,0 +1,33 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 34rem;
+  margin-block: 12px;
+}
+
+.select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.over {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.near {
+  color: var(--warn);
+  font-weight: 600;
+}

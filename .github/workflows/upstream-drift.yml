@@ -1,0 +1,109 @@
+name: upstream-drift
+
+# Weekly: build upstream git-ai HEAD, run our wire-contract tests against it, and open (or update) one
+# GitHub issue labelled upstream-drift when anything changed (T44, CMP-011, D50). Never pushes code and
+# never changes the pin. Pinned commit: cb36be43183841dfb378921eeb167469732667ce (release v1.7.7, 09 TS23).
+on:
+  schedule: [{ cron: "0 6 * * 1" }]
+  workflow_dispatch: {}
+
+permissions: { contents: read, issues: write }
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with:
+          { repository: git-ai-project/git-ai, path: upstream, fetch-depth: 0, persist-credentials: false }
+      # Builds upstream HEAD into the native addon (the only Rust in the repo).
+      - uses: dtolnay/rust-toolchain@1.90.0
+      # Reads packageManager from the root package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.5" # 09 section 10 G45
+      - name: Record versions
+        id: v
+        run: |
+          head="$(git -C upstream rev-parse HEAD)"
+          latest_tag="$(git -C upstream describe --tags --abbrev=0 origin/main)"
+          pinned_tag="$(cat deploy/client-config/releases/PINNED_VERSION)"
+          {
+            echo "head=$head"
+            echo "latest_tag=$latest_tag"
+            echo "pinned_tag=$pinned_tag"
+          } >> "$GITHUB_OUTPUT"
+      # A missing upstream checkout fails the run before this step (red run, no issue). A missing pin commit
+      # (upstream force-pushed) fails this step and is reported as drift.
+      - name: Contract path diff
+        id: diff
+        continue-on-error: true
+        env: { PIN_SHA: cb36be43183841dfb378921eeb167469732667ce }
+        run: |
+          git -C upstream cat-file -e "${PIN_SHA}^{commit}"
+          mapfile -t paths < scripts/drift/contract_paths.txt
+          git -C upstream diff --stat "${PIN_SHA}..HEAD" -- "${paths[@]}" > drift-diff.txt
+          if [ -s drift-diff.txt ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Build upstream HEAD
+        id: build
+        run: |
+          bin="$(scripts/drift/build_upstream.sh upstream)"
+          echo "bin=$bin" >> "$GITHUB_OUTPUT"
+      - name: Decoder against HEAD
+        id: decoder
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cp server/packages/native/Cargo.toml "$RUNNER_TEMP/Cargo.toml.bak"
+          cp server/packages/native/Cargo.lock "$RUNNER_TEMP/Cargo.lock.bak"
+          printf '\n[patch."https://github.com/git-ai-project/git-ai"]\ngit-ai = { path = "../../../upstream" }\n' >> server/packages/native/Cargo.toml
+          pnpm install --frozen-lockfile
+          task native:build
+          cargo run --manifest-path server/packages/native/Cargo.toml --release --no-default-features --bin gen-metrics-fixtures -- --out "$RUNNER_TEMP/fixtures-head"
+          FIXTURES_DIR="$RUNNER_TEMP/fixtures-head" pnpm --filter @gitai/compat test -- -t decode
+      - name: Restore Cargo.toml and Cargo.lock
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/Cargo.toml.bak" ]; then cp "$RUNNER_TEMP/Cargo.toml.bak" server/packages/native/Cargo.toml; fi
+          if [ -f "$RUNNER_TEMP/Cargo.lock.bak" ]; then cp "$RUNNER_TEMP/Cargo.lock.bak" server/packages/native/Cargo.lock; fi
+      - name: E2E contract tests with HEAD client
+        id: e2e
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env: { BUILD_BIN: "${{ steps.build.outputs.bin }}" }
+        run: |
+          task certs
+          E2E_CLIENT_GITAI_BIN="/work/$BUILD_BIN" task test:e2e -- -m contract --junitxml=contract.xml
+      - name: Open or update drift issue
+        if: >-
+          always() && (
+            steps.build.outcome != 'success' ||
+            steps.diff.outcome == 'failure' ||
+            steps.decoder.outcome == 'failure' ||
+            steps.e2e.outcome == 'failure' ||
+            steps.diff.outputs.changed == 'true' ||
+            steps.v.outputs.latest_tag != steps.v.outputs.pinned_tag )
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.v.outputs.head }}
+          LATEST_TAG: ${{ steps.v.outputs.latest_tag }}
+          PINNED_TAG: ${{ steps.v.outputs.pinned_tag }}
+        run: scripts/drift/open_issue.sh "$HEAD_SHA" "$LATEST_TAG" "$PINNED_TAG" drift-diff.txt contract.xml
+      - name: Fail the run on test failures
+        if: >-
+          always() && (
+            steps.build.outcome != 'success' ||
+            steps.diff.outcome == 'failure' ||
+            steps.decoder.outcome == 'failure' ||
+            steps.e2e.outcome == 'failure' )
+        run: exit 1

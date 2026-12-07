@@ -1,0 +1,44 @@
+flowchart LR
+  subgraph Dev["Developer machine"]
+    CLI["git-ai CLI + daemon<br/>(stock, unmodified)"]
+    CC["Claude Code + other AI tools<br/>(OTLP; Claude Code via managed settings)"]
+  end
+  GH["GitHub<br/>(GitHub App)"]
+  IDP["Identity providers<br/>(Entra by default;<br/>any OIDC per org, D64)"]
+  MAIL["Email (SMTP)<br/>sign-in codes, join requests"]
+
+  subgraph Server["git-ai Teams on Azure (one or more orgs, D63)"]
+    GW["Ingress<br/>(TLS, path routing)"]
+    API["api (Rust/axum)<br/>CLI contract /worker/*, /api/*<br/>dashboard /v1/*, webhooks /hooks/*"]
+    WEB["web (Next.js)<br/>/o/{org}/ dashboards, /device, /me,<br/>/platform (D63)"]
+    CUBE["Cube<br/>semantic layer"]
+    OTC["OTel Collector<br/>(contrib; per-tool routing, D34)"]
+    WRK["worker (Rust)<br/>job runner + git mirrors<br/>+ pinned git-ai binary"]
+    PG[("PostgreSQL<br/>transactional + job queue")]
+    CH[("ClickHouse<br/>events, transcripts, OTel, facts<br/>+ otel_quarantine (admin-only)")]
+    OBJ[("Blob Storage<br/>raw upload copies (D52),<br/>held uploads (D64), backups, CAS")]
+    MIR[("Persistent volume<br/>bare repo mirrors")]
+  end
+
+  CLI -- "notes, metrics, logs, oauth" --> GW
+  CC -- "OTLP + per-user token (D51, D62)" --> GW
+  GH -- "webhooks" --> GW
+  CD["CD pipelines<br/>(optional, D33)"] -- "POST /v1/deployments" --> GW
+  GW --> API
+  GW --> WEB
+  GW -- "/v1/otlp/* (proxy, default)" --> API
+  API -- "OTLP + X-Gitai-Subject" --> OTC
+  WEB --> API
+  WEB -- "login" --> IDP
+  API -- "codes, notices" --> MAIL
+  API -- "/api/cube/* (auth checked)" --> CUBE
+  API --> PG
+  API --> CH
+  API -- "raw batch before ack" --> OBJ
+  OTC --> CH
+  CUBE --> CH
+  WRK --> PG
+  WRK --> CH
+  WRK --> MIR
+  WRK -- "fetch, PR data" --> GH
+  WRK -- "notes via service key" --> API

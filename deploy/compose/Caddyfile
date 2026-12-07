@@ -1,0 +1,34 @@
+{
+  auto_https disable_redirects
+}
+(otlp-proxy) {
+  request_body {
+    max_size 16MB
+  }
+  reverse_proxy api:8080
+}
+(otlp-oidc) {
+  uri strip_prefix /v1/otlp
+  reverse_proxy otel-collector:4318
+}
+(otlp-shared) {
+  import otlp-oidc
+}
+gitai.localtest.me, localhost {
+  tls /certs/gitai.localtest.me.pem /certs/gitai.localtest.me-key.pem
+  route {
+    handle /v1/otlp/* {
+      import otlp-{$OTEL_AUTHENTICATOR}
+    }
+    @api path /worker/* /api/* /hooks/* /v1/* /auth/* /healthz /readyz /.well-known/* /downloads/*
+    handle @api {
+      request_body {
+        max_size 64MB
+      }
+      reverse_proxy api:8080
+    }
+    handle {
+      reverse_proxy web:3000
+    }
+  }
+}

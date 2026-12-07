@@ -1,0 +1,150 @@
+{{/*
+T43: NetworkPolicies for the backup pods (T42's default-deny is on). T42's table has the Blob row (clickhouse-backup-blob) but no ClickHouse row and no
+Entra or API-server row for these pods: the backup pod talks to ClickHouse on 9000 (both directions), the workload identity token comes from
+Entra over 443 (the Azure Firewall filters by host name, as for api and worker), and the snapshot Job calls the Kubernetes API on 443.
+*/}}
+{{- if and .Values.backup.enabled .Values.identity.workload (dig "credentialsReady" false .Values.backup) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-backup-clickhouse-egress
+spec:
+  podSelector:
+    matchLabels: { app: clickhouse-backup }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { clickhouse.altinity.com/chi: gitai }
+        - podSelector:
+            matchLabels: { clickhouse.altinity.com/chi: drill }
+      ports:
+        - { protocol: TCP, port: 9000 }
+        - { protocol: TCP, port: 8123 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-backup-clickhouse-ingress
+spec:
+  podSelector:
+    matchLabels: { clickhouse.altinity.com/chi: gitai }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: clickhouse-backup }
+      ports:
+        - { protocol: TCP, port: 9000 }
+        - { protocol: TCP, port: 8123 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-backup-aad-egress
+spec:
+  podSelector:
+    matchLabels: { app: clickhouse-backup }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0 }
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-snapshot-apiserver-egress
+spec:
+  podSelector:
+    matchLabels: { app: clickhouse-snapshot }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0 }
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# The restore drill's scratch ClickHouseInstallation `drill` (restore-drill.sh staging) is a copy of `gitai` under another name, so T42's rows for
+# chi=gitai do not cover it: the backup pod and the one-off replay pod (a copy of the api pod) reach it, and it reads the Postgres dictionaries.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-drill-ingress
+spec:
+  podSelector:
+    matchLabels: { clickhouse.altinity.com/chi: drill }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [clickhouse-backup, api] }
+      ports:
+        - { protocol: TCP, port: 9000 }
+        - { protocol: TCP, port: 8123 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-clickhouse-drill-egress
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { clickhouse.altinity.com/chi: drill }
+      ports:
+        - { protocol: TCP, port: 8123 }
+        - { protocol: TCP, port: 9000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-drill-postgres-egress
+spec:
+  podSelector:
+    matchLabels: { clickhouse.altinity.com/chi: drill }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: {{ .Values.network.privateEndpointsCidr }} }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# The operator must reach the scratch installation too, or it never reports Completed (T42's operator rows select chi=gitai only).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-operator-drill-egress
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: altinity-clickhouse-operator }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { clickhouse.altinity.com/chi: drill }
+      ports:
+        - { protocol: TCP, port: 8123 }
+        - { protocol: TCP, port: 9000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-clickhouse-drill-operator-ingress
+spec:
+  podSelector:
+    matchLabels: { clickhouse.altinity.com/chi: drill }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: altinity-clickhouse-operator }
+      ports:
+        - { protocol: TCP, port: 8123 }
+        - { protocol: TCP, port: 9000 }
+{{- end }}

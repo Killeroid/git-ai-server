@@ -1,0 +1,31 @@
+# Owned by T35. Repos from dict_repo, scoped to an org through the repo's commits (the dictionary has no org column, so a
+# repo without a synced commit does not appear yet; see docs/questions/T35-q2.md).
+cubes:
+  - name: public_v1_repos
+    title: Repos (CLI)
+    sql: |
+      SELECT c.org_id AS org_id, toString(c.repo_id) AS repo_id,
+             dictGetOrDefault('gitai.dict_repo', 'url_normalized', tuple(c.repo_id), '') AS repo_url,
+             dictGetOrDefault('gitai.dict_repo', 'default_branch', tuple(c.repo_id), '') AS default_branch
+      FROM (SELECT DISTINCT org_id, repo_id FROM repo_commits FINAL WHERE is_deleted = 0) AS c
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: repo_id
+        sql: repo_id
+        type: string
+        primary_key: true
+        public: true
+      - name: repo_url
+        sql: repo_url
+        type: string
+      - name: default_branch
+        sql: default_branch
+        type: string
+    measures:
+      - name: count
+        type: count
+        meta:
+          metric_id: compat

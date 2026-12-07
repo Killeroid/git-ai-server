@@ -1,0 +1,1 @@
+mkdir -p ~/.git-ai && printf '%s' '{{GIT_AI_CONFIG_JSON_ONELINE}}' > ~/.git-ai/config.json && curl -fsSL {{API_BASE_URL}}/worker/releases/latest/download/install.sh | GIT_AI_RELEASE_TAG={{PINNED_VERSION}} INSTALL_NONCE={{NONCE}} API_BASE={{API_BASE_URL}} bash

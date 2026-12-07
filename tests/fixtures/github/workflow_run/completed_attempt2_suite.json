@@ -1,0 +1,82 @@
+{
+  "action": "completed",
+  "workflow": {
+    "id": 8300,
+    "node_id": "W_8300",
+    "name": "CI",
+    "path": ".github/workflows/ci.yml",
+    "state": "active"
+  },
+  "workflow_run": {
+    "id": 8400,
+    "node_id": "WFR_8400",
+    "name": "CI",
+    "head_branch": "feature",
+    "head_sha": "{{sha:alpha_pr11_head}}",
+    "run_number": 17,
+    "run_attempt": 2,
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 8300,
+    "created_at": "2026-11-20T10:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z",
+    "run_started_at": "2026-11-20T10:00:00Z",
+    "pull_requests": [
+      {
+        "number": 11,
+        "id": 5011,
+        "url": "https://api.github.com/repos/acme/alpha/pulls/11"
+      }
+    ],
+    "check_suite_id": 8000
+  },
+  "repository": {
+    "id": 1001,
+    "node_id": "R_1001",
+    "name": "alpha",
+    "full_name": "acme/alpha",
+    "private": true,
+    "owner": {
+      "login": "acme",
+      "id": 900,
+      "node_id": "O_900",
+      "type": "Organization",
+      "site_admin": false,
+      "url": "https://api.github.com/users/acme",
+      "html_url": "https://github.com/acme"
+    },
+    "html_url": "https://github.com/acme/alpha",
+    "url": "https://api.github.com/repos/acme/alpha",
+    "fork": false,
+    "archived": false,
+    "disabled": false,
+    "default_branch": "main",
+    "created_at": "2026-01-10T09:00:00Z",
+    "updated_at": "2026-11-20T10:00:00Z",
+    "pushed_at": "2026-11-20T10:00:00Z"
+  },
+  "organization": {
+    "login": "acme",
+    "id": 900,
+    "node_id": "O_900",
+    "type": "Organization",
+    "site_admin": false,
+    "url": "https://api.github.com/users/acme",
+    "html_url": "https://github.com/acme"
+  },
+  "sender": {
+    "login": "alice",
+    "id": 501,
+    "node_id": "U_501",
+    "type": "User",
+    "site_admin": false,
+    "avatar_url": "https://avatars.githubusercontent.com/u/501?v=4",
+    "html_url": "https://github.com/alice",
+    "url": "https://api.github.com/users/alice"
+  },
+  "installation": {
+    "id": 7001,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNzAwMQ=="
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "teams": [
+    {
+      "id": "0190d3f2-0000-7000-8000-0000000000b1",
+      "name": "Platform",
+      "parent_team_id": null,
+      "member_count": 5,
+      "effective_team_id": "0190d3f2-0000-7000-8000-0000000000b1",
+      "reported_as_parent": false
+    },
+    {
+      "id": "0190d3f2-0000-7000-8000-0000000000b2",
+      "name": "Platform Infra",
+      "parent_team_id": "0190d3f2-0000-7000-8000-0000000000b1",
+      "member_count": 2,
+      "effective_team_id": "0190d3f2-0000-7000-8000-0000000000b1",
+      "reported_as_parent": true
+    }
+  ]
+}

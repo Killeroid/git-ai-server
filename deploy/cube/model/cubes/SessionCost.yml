@@ -1,0 +1,103 @@
+# Owned by T35F1. Per-session API-equivalent cost over `fact_session_cost` (T50): M30-style cost and tokens per session,
+# model, agent and person, and M38 unlanded spend share. A session is "unlanded" when no commit row of `fact_commit_cost`
+# with `landed = 1` carries it (the same test as `unlandedSpendShare` in the worker); it is "settled" when its last activity
+# (the latest `last_ts` over its models) is older than the org's `unlanded_settle_days` (security context field, the setting
+# of 09 section 10 G40, default 14). The age is read against ClickHouse's clock.
+# `person_id` and `session_id` are person-level (a session is one person's; see cube.js SESSION_GRAIN_MEMBERS). Rows are
+# repeated once per reported team of the person (`v_person_team`); queryRewrite filters `first_team_row` when no team
+# dimension is used. A session whose person is unknown (an OTel session no one is mapped to) has no team and counts only in
+# org totals.
+cubes:
+  - name: SessionCost
+    title: Session cost (API-equivalent)
+    sql: |
+      SELECT y.*, ifNull(sc.scope_roots, '') AS scope_roots
+      FROM (
+        SELECT x.*, t.effective_team_id AS effective_team_id, t.effective_team_name AS effective_team_name,
+               if(ifNull(t.team_rank, 1) <= 1, 1, 0) AS first_team_row
+        FROM (
+          SELECT s.org_id AS org_id, s.session_key AS session_key, s.model AS model, s.tool AS tool, s.person_id AS person_id,
+                 s.cost_usd AS cost_usd,
+                 toUInt64(s.input_tokens + s.output_tokens + s.cache_read_tokens + s.cache_creation_tokens) AS tokens,
+                 s.last_ts AS last_ts,
+                 if(max(s.last_ts) OVER (PARTITION BY s.org_id, s.session_key)
+                      < now64(3, 'UTC') - toIntervalDay(toUInt32({SECURITY_CONTEXT.unlanded_settle_days.unsafeValue("x")})), 1, 0) AS settled,
+                 toUInt8((s.org_id, s.session_key) IN (SELECT org_id, session_key FROM fact_commit_cost FINAL WHERE landed = 1)) AS landed
+          FROM fact_session_cost AS s FINAL
+        ) AS x
+        LEFT JOIN v_person_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+          ON t.org_id = x.org_id AND t.person_id = x.person_id
+      ) AS y
+      LEFT JOIN (
+        SELECT s.org_id AS sc_org, s.person_id AS sc_person, arrayStringConcat(groupArray(toString(s.root_team_id)), ',') AS scope_roots
+        FROM v_team_subtree AS s
+        INNER JOIN (SELECT org_id AS big_org, root_team_id AS big_root FROM v_team_subtree GROUP BY org_id, root_team_id
+                    HAVING count() >= toUInt32({SECURITY_CONTEXT.scope_min_team_size.unsafeValue("x")})) AS big
+          ON big.big_org = s.org_id AND big.big_root = s.root_team_id
+        GROUP BY s.org_id, s.person_id
+      ) AS sc ON sc.sc_org = y.org_id AND sc.sc_person = y.person_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: row_key
+        sql: "concat(toString(org_id), '|', session_key, '|', model, '|', ifNull(toString(effective_team_id), ''))"
+        type: string
+        primary_key: true
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: session_id
+        sql: session_key
+        type: string
+        title: Session
+      - name: agent
+        sql: tool
+        type: string
+      - name: model
+        sql: model
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: scope_team_id
+        sql: scope_roots
+        type: string
+        title: Team and sub-teams (filter only, operator contains)
+        description: The ids of the teams (and their ancestors) the session's person belongs to, for a team page filter `contains [team id]`. Only teams with at least scope_min_team_size members appear, so a small team cannot be probed (PRV-009).
+        meta:
+          filter_only: true
+      - name: day
+        sql: last_ts
+        type: time
+        title: Last activity of the session model
+      - name: person_id
+        sql: "ifNull(toString(person_id), '')"
+        type: string
+        meta:
+          person_level: true
+    measures:
+      - name: session_cost
+        title: Session cost (API-equivalent)
+        sql: cost_usd
+        type: sum
+        meta:
+          metric_id: M30
+      - name: session_tokens
+        title: Session tokens
+        sql: tokens
+        type: sum
+        meta:
+          metric_id: M30
+      - name: unlanded_spend_share
+        title: Unlanded spend share (API-equivalent)
+        sql: "sumIf(cost_usd, settled = 1 AND landed = 0) / nullIf(sumIf(cost_usd, settled = 1), 0)"
+        type: number
+        meta:
+          metric_id: M38

@@ -1,0 +1,34 @@
+{
+  "id": "gitai-teams",
+  "version": "1.0.0",
+  "name": "git-ai Teams",
+  "description": "Installs the pinned git-ai for the remote user, points it at the team server, writes Claude Code managed settings with content logging off and installs the OTel helper. Sign-in happens once per container.",
+  "options": {
+    "baseUrl": {
+      "type": "string",
+      "default": "",
+      "description": "The team server, https://host[:port][/path] without a trailing slash (required)."
+    },
+    "settingsVariant": {
+      "type": "string",
+      "enum": ["helper", "pilot"],
+      "default": "helper",
+      "description": "helper: per-user OTel tokens through gitai-otel-helper (needs helperUrl and helperSha256). pilot: one shared token (needs sharedToken; it is stored in the image)."
+    },
+    "sharedToken": {
+      "type": "string",
+      "default": "",
+      "description": "Pilot variant only: the shared OTLP bearer token. It ends up in an image layer: prefer the helper variant."
+    },
+    "helperUrl": {
+      "type": "string",
+      "default": "",
+      "description": "Helper variant: https://<server>/downloads/gitai-otel-helper/<version>/gitai-otel-helper-<target>."
+    },
+    "helperSha256": {
+      "type": "string",
+      "default": "",
+      "description": "Helper variant: the SHA-256 of that file, from the SHA256SUMS next to it."
+    }
+  }
+}

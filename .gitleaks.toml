@@ -1,0 +1,20 @@
+# gitleaks configuration (owned by T01; PLT-014, NFR-014).
+# Extends the default rules. Excluded: four paths holding fake development and test secrets, and two exact
+# placeholder values that appear in docs and git history (09 section 10 G41). Do not add more.
+title = "git-ai Teams server"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake development and test secrets, and the doc placeholder values in 09 section 10 G41"
+paths = [
+  '''^deploy/compose/\.env\.example$''',
+  '''^deploy/compose/\.env\.test$''',
+  '''^tests/fixtures/''',
+  '''^server/packages/native/target/''',
+]
+regexes = [
+  '''^sk_live_abc123$''',
+  '''^s_c9883b05a2487d$''',
+]

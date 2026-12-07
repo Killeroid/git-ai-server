@@ -1,0 +1,212 @@
+{
+  "errors": [],
+  "events": [
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "d1876ec8a74482ddec6155ffe3616ed1e1aca990d27afb7f3a5e77e17280bcce",
+      "event_id": 5,
+      "index": 0,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 5,
+        "t": 1730000000,
+        "v": {
+          "0": {
+            "message": {
+              "content": "add a hello function",
+              "role": "user"
+            },
+            "parentUuid": null,
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "user",
+            "uuid": "e1000000-0000-4000-8000-000000000001"
+          },
+          "1": "e1000000-0000-4000-8000-000000000001"
+        }
+      },
+      "ts": "2024-10-27T03:33:20.000Z",
+      "values": {
+        "kind": "session_event",
+        "values": {
+          "external_event_id": "e1000000-0000-4000-8000-000000000001",
+          "raw_json": {
+            "message": {
+              "content": "add a hello function",
+              "role": "user"
+            },
+            "parentUuid": null,
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "user",
+            "uuid": "e1000000-0000-4000-8000-000000000001"
+          }
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "53454a4a36743855ce744b80ecb445e1ee3e900e4ee5b0dcde083451f6b5516a",
+      "event_id": 5,
+      "index": 1,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 5,
+        "t": 1730000001,
+        "v": {
+          "0": {
+            "message": {
+              "content": [
+                {
+                  "id": "toolu_01",
+                  "input": {
+                    "file_path": "src/main.rs"
+                  },
+                  "name": "Edit",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            "parentUuid": "e1000000-0000-4000-8000-000000000001",
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "assistant",
+            "uuid": "e1000000-0000-4000-8000-000000000002"
+          },
+          "1": "e1000000-0000-4000-8000-000000000002",
+          "2": "e1000000-0000-4000-8000-000000000001"
+        }
+      },
+      "ts": "2024-10-27T03:33:21.000Z",
+      "values": {
+        "kind": "session_event",
+        "values": {
+          "external_event_id": "e1000000-0000-4000-8000-000000000002",
+          "external_parent_event_id": "e1000000-0000-4000-8000-000000000001",
+          "raw_json": {
+            "message": {
+              "content": [
+                {
+                  "id": "toolu_01",
+                  "input": {
+                    "file_path": "src/main.rs"
+                  },
+                  "name": "Edit",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            "parentUuid": "e1000000-0000-4000-8000-000000000001",
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "assistant",
+            "uuid": "e1000000-0000-4000-8000-000000000002"
+          }
+        }
+      }
+    },
+    {
+      "attrs": {
+        "author": "Dev One <dev1@acme.test>",
+        "external_session_id": "cb947e5b-246e-4253-a953-631f7e464c6b",
+        "git_ai_version": "1.7.6",
+        "model": "claude-sonnet-4-5",
+        "repo_url": "https://github.com/acme/alpha",
+        "session_id": "s_6af218189ae27d",
+        "tool": "claude"
+      },
+      "event_hash": "567588561a9b4bb5775bf1aa31f429f674d03fe48c287a35f31908d717b1c900",
+      "event_id": 5,
+      "index": 2,
+      "raw": {
+        "a": {
+          "0": "1.7.6",
+          "1": "https://github.com/acme/alpha",
+          "2": "Dev One <dev1@acme.test>",
+          "20": "claude",
+          "21": "claude-sonnet-4-5",
+          "23": "cb947e5b-246e-4253-a953-631f7e464c6b",
+          "24": "s_6af218189ae27d"
+        },
+        "e": 5,
+        "t": 1730000002,
+        "v": {
+          "0": {
+            "message": {
+              "content": [
+                {
+                  "content": "ok",
+                  "tool_use_id": "toolu_01",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            },
+            "parentUuid": "e1000000-0000-4000-8000-000000000002",
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "user",
+            "uuid": "e1000000-0000-4000-8000-000000000003"
+          },
+          "1": "e1000000-0000-4000-8000-000000000003",
+          "2": "e1000000-0000-4000-8000-000000000002",
+          "3": "toolu_01"
+        }
+      },
+      "ts": "2024-10-27T03:33:22.000Z",
+      "values": {
+        "kind": "session_event",
+        "values": {
+          "external_event_id": "e1000000-0000-4000-8000-000000000003",
+          "external_parent_event_id": "e1000000-0000-4000-8000-000000000002",
+          "external_tool_use_id": "toolu_01",
+          "raw_json": {
+            "message": {
+              "content": [
+                {
+                  "content": "ok",
+                  "tool_use_id": "toolu_01",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            },
+            "parentUuid": "e1000000-0000-4000-8000-000000000002",
+            "sessionId": "cb947e5b-246e-4253-a953-631f7e464c6b",
+            "type": "user",
+            "uuid": "e1000000-0000-4000-8000-000000000003"
+          }
+        }
+      }
+    }
+  ]
+}

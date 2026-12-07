@@ -1,0 +1,6 @@
+dependencies:
+- name: altinity-clickhouse-operator
+  repository: https://helm.altinity.com
+  version: 0.24.5
+digest: sha256:637149312692e6ea3c0083a29c7c7dc0d61eb2ee5b329c25d9ce7ef2ee98ad00
+generated: "2026-10-31T09:05:19.526599969Z"

@@ -1,0 +1,58 @@
+# Owned by T39. M31 seat cost: what the org pays for seats, never mixed with the API-equivalent estimate of `Cost` (M30).
+# One row per month, product, person and team (`fact_seat_cost`, written by `seat_sync`: a person's monthly price split
+# equally over their teams). The team is reported under `v_effective_team` (a team below min_team_size rolls up to its
+# nearest large ancestor, or to nobody and then counts only in the org total, PRV-009). One row per membership, so
+# `first_team_row` is constant. No row exists until seat prices are configured (CST-005). One row per currency: products
+# in different currencies are never added together, group by `currency`.
+cubes:
+  - name: SeatCost
+    title: Seat cost
+    sql: |
+      SELECT x.org_id AS org_id, x.month AS month, x.product AS product, x.currency AS currency, x.person_id AS person_id,
+             x.cost AS cost, x.seats AS seats, t.effective_team_id AS effective_team_id,
+             t.effective_team_name AS effective_team_name, 1 AS first_team_row
+      FROM (SELECT org_id, month, product, person_id, team_id, seats, cost, currency FROM fact_seat_cost FINAL) AS x
+      LEFT JOIN v_effective_team(min_size = toUInt32({SECURITY_CONTEXT.min_team_size.unsafeValue("x")})) AS t
+        ON t.org_id = x.org_id AND t.person_id = x.person_id AND t.team_id = x.team_id
+    dimensions:
+      - name: org_id
+        sql: toString(org_id)
+        type: string
+        public: false
+      - name: first_team_row
+        sql: first_team_row
+        type: number
+        public: false
+      - name: month
+        sql: "toDateTime(month, 'UTC')"
+        type: time
+      - name: product
+        sql: product
+        type: string
+      - name: currency
+        sql: currency
+        type: string
+      - name: effective_team_id
+        sql: toString(effective_team_id)
+        type: string
+      - name: effective_team_name
+        sql: effective_team_name
+        type: string
+      - name: person_id
+        sql: toString(person_id)
+        type: string
+        meta:
+          person_level: true
+    measures:
+      - name: cost
+        title: Seat cost
+        sql: toFloat64(cost)
+        type: sum
+        meta:
+          metric_id: M31
+      - name: seats
+        title: Seats
+        sql: toFloat64(seats)
+        type: sum
+        meta:
+          metric_id: M31

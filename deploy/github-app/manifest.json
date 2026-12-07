@@ -1,0 +1,34 @@
+{
+  "name": "git-ai Teams",
+  "url": "https://<PUBLIC_BASE_URL host>",
+  "hook_attributes": { "url": "https://<PUBLIC_BASE_URL host>/hooks/github", "active": true },
+  "redirect_url": "https://<PUBLIC_BASE_URL host>/v1/github/link/callback",
+  "callback_urls": ["https://<PUBLIC_BASE_URL host>/v1/github/link/callback"],
+  "public": false,
+  "default_permissions": {
+    "metadata": "read",
+    "contents": "read",
+    "pull_requests": "read",
+    "checks": "read",
+    "actions": "read",
+    "statuses": "read",
+    "deployments": "read",
+    "members": "read"
+  },
+  "default_events": [
+    "push",
+    "pull_request",
+    "pull_request_review",
+    "pull_request_review_comment",
+    "pull_request_review_thread",
+    "check_suite",
+    "check_run",
+    "workflow_run",
+    "deployment",
+    "deployment_status",
+    "installation_repositories",
+    "repository",
+    "organization",
+    "member"
+  ]
+}
