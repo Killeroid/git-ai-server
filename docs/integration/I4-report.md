@@ -16,7 +16,7 @@ All eleven scenario rows of the card exist in `tests/e2e/test_I4_scenarios.py` a
 | Formal run 3 (after `stack:down`) | `96 passed, 1 skipped, 352 deselected in 423.69s (0:07:03)` |
 | `ruff format --check` and `ruff check` on the I4 file | clean (`uv run --offline --group e2e ruff ...`, from the local uv cache) |
 | Benchmark stand-in (`tests/bench/run.sh --offline`) | exit 0, report below |
-| Planning gate | see the last section |
+| Planning gate `STACK_ID=i4 GATE_INTEGRATION=1 bash docs/agent-gates.sh I4 /tmp/I4.owned` on `e65d774` | **PASS** (`== GATE PASS for I4 at e65d7742216a4ab396c03ab4d9bf08f13e2669ad ==`): fmt, lint, 489 worker and package unit tests (2 skipped), 54 web tests, 1441 integration tests (3 skipped), forbidden-pattern checks, ownership. `task secrets:scan` printed `fatal: not a git repository` for the worktree's `.git` file inside the gitleaks container, then `no leaks found` (worktree artefact, as in I3). No load-sensitive failure this time |
 
 Raw logs on the integrator's machine (outside the repo): `/tmp/I4-run-1.log`, `/tmp/I4-run-2.log`, `/tmp/I4-run-3.log`, `/tmp/I4-r3.log` (the I4 file alone), `/tmp/I4-bench-report.md`, `/tmp/I4-stats-N.log`.
 
