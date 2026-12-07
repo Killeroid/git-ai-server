@@ -84,7 +84,8 @@ Legend: **merged** = on `main`; **verified** = all gates and the independent rev
 | ADM1 admin settings | merged | transcript retention editable with dry-run preview; email codes on by default with org switch and platform kill switch; GitHub machine token optional; open: ADM1-q3 (enterprise lookups can link people of an opted-out org), drop the unused orgs.email_code_enabled column later |
 | I3 GitHub checkpoint | merged | 85 passed 1 skipped three times; unverified: GH-003, GH-042 OIDC path, GH-043, ATT-003 partly; defect for T30: facts_sync does not propagate deletes |
 | CI1, MRG1, MRG2 | merged | GitHub Actions green on Linux (lint, unit, integration, e2e 32 min, native x2) on PR 1; gitops runs git in its own process group; e2e isolation fixes (I3 resets the cached admin session after moving the clock) |
-| next | I4, I5, I6 | follow-ups: Helm, kind-smoke, infra-validate, drift jobs never run on GitHub yet; T09 Stack.admin should re-login on 401 |
+| I4 reconciliation and funnel checkpoint | merged | 96 passed 1 skipped three times; OWNER DECISION 2026-12-07: M01 and M02 count lines added by landed commits (gross) for now (label them so), counting surviving lines is its own task after I5; ATT-021 AC1 versus AC3 contradiction to fix in SPECS; real-repo benchmark UNVERIFIED (offline run on a public vitejs/vite mirror: pr_snapshot p95 22 s against 300 s, on a loaded machine); open: worker exited once when its database connection dropped under load (T05, not reproduced from code, needs a test that kills the connection) |
+| next | I5, then the surviving-lines task, I6 | follow-ups: Helm, kind-smoke, infra-validate, drift jobs never run on GitHub yet; T09 Stack.admin should re-login on 401 |
 
 ## Open items
 - Waves 0 to 4, T42, T12, T18 and T25 are merged. In progress: T23. Next: wave 5 batch 2 (T11, T20, T27, T30). Isolated per-agent stacks (STACK_ID) are merged.
